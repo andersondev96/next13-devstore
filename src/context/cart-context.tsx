@@ -49,7 +49,7 @@ interface GuestCartData {
   coupon: AppliedCoupon | null
 }
 
-interface CartContextType {
+export interface CartContextType {
   items: CartItem[]
   totalItems: number
   /** Soma dos itens, sem desconto. */
@@ -301,13 +301,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return state.map((item, index) =>
           index === existingIndex
             ? {
-                ...item,
-                title,
-                price,
-                image,
-                stock,
-                quantity: Math.min(item.quantity + 1, maxForThisLine),
-              }
+              ...item,
+              title,
+              price,
+              image,
+              stock,
+              quantity: Math.min(item.quantity + 1, maxForThisLine),
+            }
             : item,
         )
       }
