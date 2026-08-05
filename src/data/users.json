@@ -1,0 +1,10 @@
+[
+  {
+    "id": "6479478b-6f0d-46e0-9f7a-c15ceaafee6b",
+    "name": "Teste Anderson",
+    "email": "teste@example.com",
+    "passwordHash": "$2b$12$OsxZP6KjKmtV2x9os0mEw.Bq10mEAE202Qu2.fMCh7oXOGgnwZT2u",
+    "image": null,
+    "createdAt": "2026-08-05T01:07:54.907Z"
+  }
+]

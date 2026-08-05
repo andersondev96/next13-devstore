@@ -1,7 +1,8 @@
 import { AuthActions } from '@/features/auth/auth-actions'
+import { CredentialsAuthForm } from '@/features/auth/credentials-auth-form'
 import { Card } from '@/shared/ui/components/card'
 import { SectionTitle } from '@/shared/ui/components/section-title'
-import { authOptions } from '@/lib/auth'
+import { authOptions, socialProviders } from '@/lib/auth'
 import { getOrdersByUserId } from '@/data/orders'
 import { Metadata } from 'next'
 import { getServerSession } from 'next-auth/next'
@@ -23,8 +24,40 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
 })
 
-export default async function AccountPage() {
+interface AccountPageProps {
+  // Preenchido automaticamente pelo middleware quando o usuário é
+  // redirecionado para cá a partir de uma rota protegida (ex: /checkout).
+  searchParams: { callbackUrl?: string; error?: string }
+}
+
+function mapAuthError(error?: string) {
+  switch (error) {
+    case 'OAuthSignin':
+    case 'OAuthCallback':
+      return 'Falha ao conectar com o provedor de login. Tente novamente.'
+    case 'AccessDenied':
+      return 'Acesso negado pelo provedor de login.'
+    case 'Configuration':
+      return 'Configuração de autenticação inválida. Contate o suporte.'
+    case 'CredentialsSignin':
+      return 'E-mail ou senha inválidos.'
+    case 'SessionRequired':
+      return 'Você precisa entrar para continuar.'
+    default:
+      return error ? 'Erro de autenticação. Tente novamente.' : null
+  }
+}
+
+export default async function AccountPage({ searchParams }: AccountPageProps) {
   const session = await getServerSession(authOptions)
+  const { callbackUrl, error } = searchParams
+
+  const authErrorMessage = mapAuthError(error)
+
+  // Só aceitamos redirecionar para rotas internas (defesa extra além do
+  // `redirect` callback do NextAuth, que já faz essa checagem).
+  const safeCallbackUrl =
+    callbackUrl && callbackUrl.startsWith('/') ? callbackUrl : '/account'
 
   if (!session?.user) {
     return (
@@ -33,9 +66,31 @@ export default async function AccountPage() {
           <SectionTitle
             eyebrow="Acesso"
             title="Entre para acessar sua conta"
-            description="Use Google ou GitHub para ver seus dados de perfil e acompanhar o histórico de pedidos da Lumen."
+            description="Crie uma conta com e-mail e senha ou use Google/GitHub para ver seus dados de perfil e acompanhar o histórico de pedidos da Lumen."
           />
-          <AuthActions className="mt-8" />
+
+          <CredentialsAuthForm callbackUrl={safeCallbackUrl} className="mt-8" />
+
+          {authErrorMessage && (
+            <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
+              {authErrorMessage}
+            </div>
+          )}
+
+          {(socialProviders.google || socialProviders.github) && (
+            <>
+              <div className="my-6 flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/10" />
+                <span className="text-xs uppercase tracking-[0.2em] text-slate-500">ou</span>
+                <div className="h-px flex-1 bg-white/10" />
+              </div>
+
+              <AuthActions
+                callbackUrl={safeCallbackUrl}
+                availableProviders={socialProviders}
+              />
+            </>
+          )}
         </Card>
 
         <Card className="p-6 sm:p-8">

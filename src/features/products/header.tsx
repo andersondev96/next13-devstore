@@ -5,7 +5,7 @@ import { getServerSession } from 'next-auth/next'
 import { AuthActions } from '@/features/auth/auth-actions'
 import { CartWidget } from '@/features/cart/cart-widget'
 import { SearchForm } from '@/features/products/search-form'
-import { authOptions } from '@/lib/auth'
+import { authOptions, socialProviders } from '@/lib/auth'
 
 export async function Header() {
   const session = await getServerSession(authOptions)
@@ -42,7 +42,7 @@ export async function Header() {
         <div className="flex shrink-0 flex-nowrap items-center gap-3 sm:gap-4">
           <CartWidget />
           <div className="hidden h-8 w-px bg-white/10 sm:block" />
-          <AuthActions user={session?.user} />
+          <AuthActions user={session?.user} availableProviders={socialProviders} />
         </div>
       </div>
     </header>

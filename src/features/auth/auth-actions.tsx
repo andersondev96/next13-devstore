@@ -13,6 +13,13 @@ interface AuthActionsProps {
     image?: string | null
   }
   className?: string
+  // Rota para onde o usuário deve voltar após o login social (ex: '/checkout'
+  // quando ele foi redirecionado a partir do checkout).
+  callbackUrl?: string
+  availableProviders?: {
+    google?: boolean
+    github?: boolean
+  }
 }
 
 function GoogleIcon({ className }: { className?: string }) {
@@ -34,7 +41,15 @@ function GithubIcon({ className }: { className?: string }) {
   )
 }
 
-export function AuthActions({ user, className }: AuthActionsProps) {
+export function AuthActions({
+  user,
+  className,
+  callbackUrl = '/account',
+  availableProviders,
+}: AuthActionsProps) {
+  const googleEnabled = availableProviders?.google ?? false
+  const githubEnabled = availableProviders?.github ?? false
+
   if (user) {
     const label = user.name?.split(' ')[0] ?? 'Conta'
 
@@ -77,30 +92,43 @@ export function AuthActions({ user, className }: AuthActionsProps) {
   }
 
   return (
-    <div className={cn('flex flex-col items-start gap-1', className)}>
+    <div className={cn('flex flex-col items-start gap-3', className)}>
       <span className="text-xs text-slate-400">Entre ou cadastre com:</span>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => signIn('google', { callbackUrl: '/account' })}
-          className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-          aria-label="Entrar com Google"
-          title="Entrar com Google"
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href="/account"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+          title="Entrar ou criar conta"
+          aria-label="Entrar ou criar conta"
         >
-          <GoogleIcon className="h-5 w-5 shrink-0" />
-          <span className="leading-none">Google</span>
-        </button>
+          <span>Entrar / Criar</span>
+        </Link>
 
-        <button
-          type="button"
-          onClick={() => signIn('github', { callbackUrl: '/account' })}
-          className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-          aria-label="Entrar com GitHub"
-          title="Entrar com GitHub"
-        >
-          <GithubIcon className="h-5 w-5 shrink-0" />
-          <span className="leading-none">GitHub</span>
-        </button>
+        {googleEnabled && (
+          <button
+            type="button"
+            onClick={() => signIn('google', { callbackUrl })}
+            className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+            aria-label="Entrar com Google"
+            title="Entrar com Google"
+          >
+            <GoogleIcon className="h-5 w-5 shrink-0" />
+            <span className="leading-none">Google</span>
+          </button>
+        )}
+
+        {githubEnabled && (
+          <button
+            type="button"
+            onClick={() => signIn('github', { callbackUrl })}
+            className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+            aria-label="Entrar com GitHub"
+            title="Entrar com GitHub"
+          >
+            <GithubIcon className="h-5 w-5 shrink-0" />
+            <span className="leading-none">GitHub</span>
+          </button>
+        )}
       </div>
     </div>
   )
