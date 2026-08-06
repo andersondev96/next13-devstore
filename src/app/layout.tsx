@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { getServerSession } from 'next-auth/next'
+import { authOptions } from '@/lib/auth'
 import { Providers } from './providers'
 import './globals.css'
 import { Toaster } from 'sonner'
@@ -17,15 +19,17 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const session = await getServerSession(authOptions)
+
   return (
     <html lang="pt" suppressHydrationWarning>
       <body className="bg-slate-950 text-slate-50 antialiased">
-        <Providers>{children}</Providers>
+        <Providers session={session}>{children}</Providers>
         <Toaster richColors />
       </body>
     </html>
