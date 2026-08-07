@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { signIn, signOut } from 'next-auth/react'
-import { LogOut, UserRound } from 'lucide-react'
+import { LogOut, Mail, UserRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 
 interface AuthActionsProps {
@@ -20,6 +20,10 @@ interface AuthActionsProps {
     google?: boolean
     github?: boolean
   }
+  // Esconde o título "Entrar ou criar conta" e a divisória.
+  hideTitle?: boolean
+  // Esconde o botão de login com e-mail.
+  hideEmail?: boolean
 }
 
 function GoogleIcon({ className }: { className?: string }) {
@@ -46,6 +50,8 @@ export function AuthActions({
   className,
   callbackUrl = '/account',
   availableProviders,
+  hideTitle = false,
+  hideEmail = false,
 }: AuthActionsProps) {
   const googleEnabled = availableProviders?.google ?? false
   const githubEnabled = availableProviders?.github ?? false
@@ -57,21 +63,31 @@ export function AuthActions({
       <div className={cn('flex items-center gap-3', className)}>
         <Link
           href="/account"
-          className="flex items-center gap-2 hover:text-white"
+          className="flex shrink-0 items-center gap-2 hover:text-white"
           title="Minha conta"
           aria-label="Minha conta"
         >
           {user.image ? (
-            <Image
-              src={user.image}
-              className="h-8 w-8 rounded-full object-cover"
-              width={32}
-              height={32}
-              alt={user.name ?? 'Avatar da conta'}
-            />
+            <span
+              className="inline-flex shrink-0 grow-0 basis-auto overflow-hidden rounded-full bg-slate-950/80"
+              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
+            >
+              <img
+                src={user.image}
+                className="h-full w-full object-cover"
+                alt={user.name ?? 'Avatar da conta'}
+              />
+            </span>
           ) : (
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500/20 text-brand-200">
-              <UserRound className="h-5 w-5" />
+            <span
+              className="flex shrink-0 grow-0 basis-auto items-center justify-center rounded-full bg-brand-500/20 text-sm font-semibold text-brand-200"
+              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
+            >
+              {user.name ? (
+                user.name.charAt(0).toUpperCase()
+              ) : (
+                <UserRound className="h-5 w-5" />
+              )}
             </span>
           )}
 
@@ -92,17 +108,28 @@ export function AuthActions({
   }
 
   return (
-    <div className={cn('flex flex-col items-start gap-3', className)}>
-      <span className="text-xs text-slate-400">Entre ou cadastre com:</span>
+    <div className={cn('flex flex-col items-center gap-3', className)}>
+      {!hideTitle && (
+        <>
+          <span className="text-sm font-medium text-white">
+            Entrar ou criar conta
+          </span>
+
+          <div className="my-3 h-px w-full bg-white/10" />
+        </>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href="/account"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-          title="Entrar ou criar conta"
-          aria-label="Entrar ou criar conta"
-        >
-          <span>Entrar / Criar</span>
-        </Link>
+        {!hideEmail && (
+          <Link
+            href="/account"
+            className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+            title="Entrar ou criar conta com e-mail"
+          >
+            <Mail className="h-5 w-5" />
+            <span className="leading-none">E-mail</span>
+          </Link>
+        )}
 
         {googleEnabled && (
           <button
@@ -116,7 +143,6 @@ export function AuthActions({
             <span className="leading-none">Google</span>
           </button>
         )}
-
         {githubEnabled && (
           <button
             type="button"

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
+import { Info } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { cn } from '@/shared/lib/cn'
@@ -130,34 +131,41 @@ export function CredentialsAuthForm({
 
     return (
         <div className={cn('w-full', className)}>
-            <div className="mb-4 inline-flex rounded-full bg-slate-950/50 p-1 ring-1 ring-inset ring-white/10">
-                <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className={cn(
-                        'rounded-full px-4 py-1.5 text-sm font-semibold transition',
-                        mode === 'login'
-                            ? 'bg-brand-500/20 text-brand-200'
-                            : 'text-slate-400 hover:text-white',
-                    )}
-                >
-                    Entrar
-                </button>
-                <button
-                    type="button"
-                    onClick={() => switchMode('register')}
-                    className={cn(
-                        'rounded-full px-4 py-1.5 text-sm font-semibold transition',
-                        mode === 'register'
-                            ? 'bg-brand-500/20 text-brand-200'
-                            : 'text-slate-400 hover:text-white',
-                    )}
-                >
-                    Criar conta
-                </button>
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-full bg-slate-950/50 p-1 ring-1 ring-inset ring-white/10">
+                    <button
+                        type="button"
+                        onClick={() => switchMode('login')}
+                        className={cn(
+                            'rounded-full px-4 py-1.5 text-sm font-semibold transition',
+                            mode === 'login'
+                                ? 'bg-brand-500/20 text-brand-200'
+                                : 'text-slate-400 hover:text-white',
+                        )}
+                    >
+                        Entrar
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => switchMode('register')}
+                        className={cn(
+                            'rounded-full px-4 py-1.5 text-sm font-semibold transition',
+                            mode === 'register'
+                                ? 'bg-brand-500/20 text-brand-200'
+                                : 'text-slate-400 hover:text-white',
+                        )}
+                    >
+                        Criar conta
+                    </button>
+                </div>
+
+                <div className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400">
+                    <Info className="h-3.5 w-3.5 text-brand-300" />
+                    <span>Use seu e-mail para entrar ou criar a conta</span>
+                </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+            <form onSubmit={handleSubmit} className="mt-6 space-y-3" noValidate>
                 {mode === 'register' && (
                     <div>
                         <label htmlFor="name" className="mb-1 block text-xs font-medium text-slate-400">

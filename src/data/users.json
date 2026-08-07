@@ -6,5 +6,13 @@
     "passwordHash": "$2b$12$OsxZP6KjKmtV2x9os0mEw.Bq10mEAE202Qu2.fMCh7oXOGgnwZT2u",
     "image": null,
     "createdAt": "2026-08-05T01:07:54.907Z"
+  },
+  {
+    "id": "4c7089a9-bc33-422b-af3b-ff098cac756a",
+    "name": "Anderson",
+    "email": "anderson@gmail.com",
+    "passwordHash": "$2b$12$BGHNJui08aOnJQJkZt5CuudBJoMhpQP6wpwbwQvCVuqFlMz.Vl1XW",
+    "image": null,
+    "createdAt": "2026-08-07T02:19:35.670Z"
   }
 ]

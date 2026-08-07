@@ -61,7 +61,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
 
   if (!session?.user) {
     return (
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+      <div className="mx-auto max-w-lg">
         <Card className="p-6 sm:p-8">
           <SectionTitle
             eyebrow="Acesso"
@@ -78,29 +78,22 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           )}
 
           {(socialProviders.google || socialProviders.github) && (
-            <>
-              <div className="my-6 flex items-center gap-3">
+            <div className="mt-8">
+              <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />
                 <span className="text-xs uppercase tracking-[0.2em] text-slate-500">ou</span>
                 <div className="h-px flex-1 bg-white/10" />
               </div>
 
               <AuthActions
+                className="mt-6"
                 callbackUrl={safeCallbackUrl}
                 availableProviders={socialProviders}
+                hideTitle
+                hideEmail
               />
-            </>
+            </div>
           )}
-        </Card>
-
-        <Card className="p-6 sm:p-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand-300">
-            Minha Conta
-          </p>
-          <p className="mt-3 text-sm leading-7 text-slate-300">
-            Depois do login, esta area mostra seu perfil, pedidos recentes,
-            status, itens e totais.
-          </p>
         </Card>
       </div>
     )
