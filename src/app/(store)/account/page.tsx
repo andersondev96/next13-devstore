@@ -27,7 +27,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 interface AccountPageProps {
   // Preenchido automaticamente pelo middleware quando o usuário é
   // redirecionado para cá a partir de uma rota protegida (ex: /checkout).
-  searchParams: { callbackUrl?: string; error?: string }
+  searchParams: Promise<{ callbackUrl?: string; error?: string }>
 }
 
 function mapAuthError(error?: string) {
@@ -50,7 +50,7 @@ function mapAuthError(error?: string) {
 
 export default async function AccountPage({ searchParams }: AccountPageProps) {
   const session = await getServerSession(authOptions)
-  const { callbackUrl, error } = searchParams
+  const { callbackUrl, error } = await searchParams
 
   const authErrorMessage = mapAuthError(error)
 

@@ -12,7 +12,7 @@ export function StoreLayoutClient({
 }) {
     const pathname = usePathname()
 
-    if (pathname === '/account') {
+    if (pathname.startsWith('/account')) {
         return (
             <div className="mx-auto w-full max-w-[1600px] p-8">
                 <main>{children}</main>
