@@ -5,7 +5,46 @@
     "email": "teste@example.com",
     "passwordHash": "$2b$12$OsxZP6KjKmtV2x9os0mEw.Bq10mEAE202Qu2.fMCh7oXOGgnwZT2u",
     "image": null,
-    "createdAt": "2026-08-05T01:07:54.907Z"
+    "createdAt": "2026-08-05T01:07:54.907Z",
+    "addresses": [
+      {
+        "id": "1a34cb3f-57b5-4b6e-8a8d-8095cd4aedf4",
+        "label": "Casa",
+        "recipientName": "Teste",
+        "street": "Rua das Flores",
+        "number": "10",
+        "complement": "Apto 13",
+        "zipCode": "35888-092",
+        "city": "São Paulo",
+        "state": "SP",
+        "isDefault": false
+      },
+      {
+        "id": "69efa45f-6ea8-41a5-8b0b-de9769d5b3cc",
+        "label": "Casa",
+        "recipientName": "Teste 2",
+        "street": "Rua Tereza",
+        "number": "454",
+        "complement": "Apto 6",
+        "zipCode": "45335-234",
+        "city": "Salvador",
+        "state": "BA",
+        "isDefault": false
+      },
+      {
+        "id": "9545f343-4af2-43a6-a92f-6ce034f58329",
+        "label": "Trabalho",
+        "recipientName": "Junior",
+        "street": "Rua 3",
+        "number": "2332",
+        "complement": "",
+        "zipCode": "43425-326",
+        "city": "Belo Horizonte",
+        "state": "MG",
+        "isDefault": true
+      }
+    ],
+    "emailVerificationPending": false
   },
   {
     "id": "4c7089a9-bc33-422b-af3b-ff098cac756a",
@@ -13,6 +52,32 @@
     "email": "anderson@gmail.com",
     "passwordHash": "$2b$12$BGHNJui08aOnJQJkZt5CuudBJoMhpQP6wpwbwQvCVuqFlMz.Vl1XW",
     "image": null,
-    "createdAt": "2026-08-07T02:19:35.670Z"
+    "createdAt": "2026-08-07T02:19:35.670Z",
+    "addresses": []
+  },
+  {
+    "id": "108692121130188561052",
+    "name": "Anderson Fernandes",
+    "email": "andersonfferreira96@gmail.com",
+    "passwordHash": "",
+    "image": null,
+    "createdAt": "2026-08-08T01:13:02.170Z",
+    "addresses": [
+      {
+        "id": "21423884-cc59-4e9c-b3ba-5fe4144f9b38",
+        "label": "Casa",
+        "recipientName": "Anderson",
+        "street": "Rua das Flores",
+        "number": "123",
+        "complement": "Apto 12",
+        "zipCode": "23453-098",
+        "city": "São Paulo",
+        "state": "SP",
+        "isDefault": true
+      }
+    ],
+    "pendingEmail": null,
+    "emailVerificationPending": false,
+    "emailVerificationSentAt": null
   }
 ]

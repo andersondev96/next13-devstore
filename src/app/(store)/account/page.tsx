@@ -4,9 +4,11 @@ import { Card } from '@/shared/ui/components/card'
 import { SectionTitle } from '@/shared/ui/components/section-title'
 import { authOptions, socialProviders } from '@/lib/auth'
 import { getOrdersByUserId } from '@/data/orders'
+import { findUserById } from '@/lib/users'
 import { Metadata } from 'next'
 import { getServerSession } from 'next-auth/next'
 import Image from 'next/image'
+import { AccountPageContent } from './account-page-content'
 
 export const metadata: Metadata = {
   title: 'Minha Conta',
@@ -100,6 +102,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   }
 
   const orders = await getOrdersByUserId(session.user.id)
+  const accountUser = await findUserById(session.user.id)
 
   return (
     <div className="space-y-8">
@@ -144,6 +147,19 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       </Card>
 
       <section className="space-y-4">
+        <AccountPageContent initialUser={accountUser ?? {
+          id: session.user.id,
+          name: session.user.name ?? 'Cliente Lumen',
+          email: session.user.email ?? '',
+          passwordHash: '',
+          image: session.user.image ?? null,
+          createdAt: new Date().toISOString(),
+          addresses: [],
+          pendingEmail: null,
+          emailVerificationPending: false,
+          emailVerificationSentAt: null,
+        }} />
+
         <SectionTitle
           eyebrow="Historico"
           title="Pedidos recentes"
