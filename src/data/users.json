@@ -29,18 +29,6 @@
         "zipCode": "45335-234",
         "city": "Salvador",
         "state": "BA",
-        "isDefault": false
-      },
-      {
-        "id": "9545f343-4af2-43a6-a92f-6ce034f58329",
-        "label": "Trabalho",
-        "recipientName": "Junior",
-        "street": "Rua 3",
-        "number": "2332",
-        "complement": "",
-        "zipCode": "43425-326",
-        "city": "Belo Horizonte",
-        "state": "MG",
         "isDefault": true
       }
     ],
