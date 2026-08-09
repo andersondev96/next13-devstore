@@ -5,8 +5,6 @@ import { notFound } from 'next/navigation'
 import { ProductReviews } from './product-reviews.client'
 import { ProductPageContent } from './product-page-content-client'
 
-export const dynamic = 'force-dynamic'
-
 interface ProductProps {
   params: Promise<{
     slug: string

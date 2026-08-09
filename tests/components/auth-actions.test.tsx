@@ -6,9 +6,12 @@ describe('AuthActions', () => {
     it('renders the email access action with tooltip text for guests', () => {
         render(<AuthActions />)
 
-        const emailButton = screen.getByRole('link', { name: /entrar ou criar conta com e-mail/i })
+        const emailLink = screen.getByRole('link', { name: 'E-mail' })
 
-        expect(emailButton).toHaveAttribute('title', 'Entrar ou criar conta com e-mail')
-        expect(screen.getByText(/entrar com e-mail/i)).toBeInTheDocument()
+        expect(emailLink).toHaveAttribute('href', '/account')
+        expect(emailLink).toHaveAttribute(
+            'title',
+            'Entrar ou criar conta com e-mail',
+        )
     })
 })

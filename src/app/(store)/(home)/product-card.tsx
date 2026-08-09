@@ -5,12 +5,13 @@ import { Product } from '@/data/types/products'
 import { twMerge } from 'tailwind-merge'
 import Image from 'next/image'
 import Link from 'next/link'
+import { memo } from 'react'
 
 interface ProductCardProps {
     product: Product
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
     const { items } = useCart()
     const quantityInCart = items.find((item) => item.productId === product.id)?.quantity ?? 0
     const displayStock = Math.max(product.stock - quantityInCart, 0)
@@ -60,4 +61,4 @@ export function ProductCard({ product }: ProductCardProps) {
             </div>
         </Link>
     )
-}
+})

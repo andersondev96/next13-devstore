@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -260,116 +261,125 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Sem `size`: soma a quantidade de TODAS as variações do produto (usado
   // para checar o estoque total, já que o estoque é do produto, não do
   // tamanho). Com `size`: retorna a quantidade daquela linha específica.
-  function getQuantityInCart(productId: number, size?: string) {
-    if (size !== undefined) {
-      return (
-        items.find((item) => isSameLine(item, productId, size))?.quantity ?? 0
-      )
-    }
+  const getQuantityInCart = useCallback(
+    (productId: number, size?: string) => {
+      if (size !== undefined) {
+        return (
+          items.find((item) => isSameLine(item, productId, size))?.quantity ?? 0
+        )
+      }
 
-    return items
-      .filter((item) => item.productId === productId)
-      .reduce((sum, item) => sum + item.quantity, 0)
-  }
+      return items
+        .filter((item) => item.productId === productId)
+        .reduce((sum, item) => sum + item.quantity, 0)
+    },
+    [items],
+  )
 
   // Chamado depois que a Server Action confirma que a operação é válida.
   // Cada variação (tamanho) vira uma linha própria no carrinho, mas todas
   // dividem o mesmo estoque do produto.
-  function addOrUpdateItem({
-    productId,
-    title,
-    price,
-    image,
-    stock,
-    size,
-  }: AddOrUpdateItemInput) {
-    setItems((state) => {
-      const otherLinesQuantity = state.reduce(
-        (sum, item) =>
-          item.productId === productId && !isSameLine(item, productId, size)
-            ? sum + item.quantity
-            : sum,
-        0,
-      )
-      const maxForThisLine = Math.max(stock - otherLinesQuantity, 0)
-
-      const existingIndex = state.findIndex((item) =>
-        isSameLine(item, productId, size),
-      )
-
-      if (existingIndex >= 0) {
-        return state.map((item, index) =>
-          index === existingIndex
-            ? {
-              ...item,
-              title,
-              price,
-              image,
-              stock,
-              quantity: Math.min(item.quantity + 1, maxForThisLine),
-            }
-            : item,
+  const addOrUpdateItem = useCallback(
+    ({
+      productId,
+      title,
+      price,
+      image,
+      stock,
+      size,
+    }: AddOrUpdateItemInput) => {
+      setItems((state) => {
+        const otherLinesQuantity = state.reduce(
+          (sum, item) =>
+            item.productId === productId && !isSameLine(item, productId, size)
+              ? sum + item.quantity
+              : sum,
+          0,
         )
-      }
+        const maxForThisLine = Math.max(stock - otherLinesQuantity, 0)
 
-      if (maxForThisLine <= 0) return state
+        const existingIndex = state.findIndex((item) =>
+          isSameLine(item, productId, size),
+        )
 
-      return [
-        ...state,
-        {
-          productId,
-          title,
-          price,
-          image,
-          stock,
-          size,
-          quantity: Math.min(1, maxForThisLine),
-        },
-      ]
-    })
-  }
+        if (existingIndex >= 0) {
+          return state.map((item, index) =>
+            index === existingIndex
+              ? {
+                ...item,
+                title,
+                price,
+                image,
+                stock,
+                quantity: Math.min(item.quantity + 1, maxForThisLine),
+              }
+              : item,
+          )
+        }
+
+        if (maxForThisLine <= 0) return state
+
+        return [
+          ...state,
+          {
+            productId,
+            title,
+            price,
+            image,
+            stock,
+            size,
+            quantity: Math.min(1, maxForThisLine),
+          },
+        ]
+      })
+    },
+    [],
+  )
 
   // `quantity` já deve vir validada contra o estoque (ex: retorno de uma
   // Server Action). Aqui fazemos apenas uma trava de segurança extra,
   // respeitando o estoque já usado por outras variações do mesmo produto,
   // e removemos a linha se a quantidade final for zero.
-  function updateQuantity(productId: number, quantity: number, size?: string) {
-    setItems((state) => {
-      const otherLinesQuantity = state.reduce(
-        (sum, item) =>
-          item.productId === productId && !isSameLine(item, productId, size)
-            ? sum + item.quantity
-            : sum,
-        0,
-      )
+  const updateQuantity = useCallback(
+    (productId: number, quantity: number, size?: string) => {
+      setItems((state) => {
+        const otherLinesQuantity = state.reduce(
+          (sum, item) =>
+            item.productId === productId && !isSameLine(item, productId, size)
+              ? sum + item.quantity
+              : sum,
+          0,
+        )
 
-      return state
-        .map((item) => {
-          if (!isSameLine(item, productId, size)) return item
+        return state
+          .map((item) => {
+            if (!isSameLine(item, productId, size)) return item
 
-          const maxForThisLine = Math.max(item.stock - otherLinesQuantity, 0)
-          const safeQuantity = Math.min(Math.max(quantity, 0), maxForThisLine)
-          return { ...item, quantity: safeQuantity }
-        })
-        .filter((item) => item.quantity > 0)
-    })
-  }
+            const maxForThisLine = Math.max(item.stock - otherLinesQuantity, 0)
+            const safeQuantity = Math.min(Math.max(quantity, 0), maxForThisLine)
+            return { ...item, quantity: safeQuantity }
+          })
+          .filter((item) => item.quantity > 0)
+      })
+    },
+    [],
+  )
 
-  function removeItem(productId: number, size?: string) {
+  const removeItem = useCallback((productId: number, size?: string) => {
     setItems((state) =>
       state.filter((item) => !isSameLine(item, productId, size)),
     )
-  }
+  }, [])
 
   // Apenas um cupom pode estar ativo por vez: aplicar um novo sempre
   // substitui o anterior.
-  function applyCoupon(nextCoupon: AppliedCoupon) {
+  const applyCoupon = useCallback((nextCoupon: AppliedCoupon) => {
     setCoupon(nextCoupon)
-  }
+  }, [])
 
-  function removeCoupon() {
+  const removeCoupon = useCallback(() => {
     setCoupon(null)
-  }
+  }, [])
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
   const totalPrice = items.reduce(
@@ -379,24 +389,41 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const discount = calculateDiscount(totalPrice, coupon)
   const totalWithDiscount = Math.max(totalPrice - discount, 0)
 
+  const value = useMemo<CartContextType>(
+    () => ({
+      items,
+      totalItems,
+      totalPrice,
+      coupon,
+      discount,
+      totalWithDiscount,
+      isLoading,
+      getQuantityInCart,
+      addOrUpdateItem,
+      updateQuantity,
+      removeItem,
+      applyCoupon,
+      removeCoupon,
+    }),
+    [
+      addOrUpdateItem,
+      applyCoupon,
+      coupon,
+      discount,
+      getQuantityInCart,
+      isLoading,
+      items,
+      removeCoupon,
+      removeItem,
+      totalItems,
+      totalPrice,
+      totalWithDiscount,
+      updateQuantity,
+    ],
+  )
+
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        totalItems,
-        totalPrice,
-        coupon,
-        discount,
-        totalWithDiscount,
-        isLoading,
-        getQuantityInCart,
-        addOrUpdateItem,
-        updateQuantity,
-        removeItem,
-        applyCoupon,
-        removeCoupon,
-      }}
-    >
+    <CartContext.Provider value={value}>
       {children}
     </CartContext.Provider>
   )

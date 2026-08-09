@@ -4,6 +4,7 @@ import { Metadata } from 'next'
 import { ProductFilters } from './product-filters'
 import { ProductSort } from './product-sort'
 import { ProductList } from './product-list'
+import { buildProductsQuery, resolveRequestedPage } from './home-page-utils'
 
 interface ResolvedSearchParams {
   categoria?: string
@@ -29,20 +30,6 @@ export const metadata: Metadata = {
   title: 'Home',
 }
 
-// Monta a query da API a partir dos filtros/ordenação da URL + a página desejada
-function buildProductsQuery(searchParams: ResolvedSearchParams, page: number) {
-  const params = new URLSearchParams()
-
-  if (searchParams.categoria) params.set('categoria', searchParams.categoria)
-  if (searchParams.preco_max) params.set('preco_max', searchParams.preco_max)
-  if (searchParams.preco_min) params.set('preco_min', searchParams.preco_min)
-  if (searchParams.rating_min) params.set('rating_min', searchParams.rating_min)
-  if (searchParams.sort) params.set('sort', searchParams.sort)
-  params.set('page', String(page))
-
-  return params
-}
-
 async function fetchProductsPage(searchParams: ResolvedSearchParams, page: number) {
   const query = buildProductsQuery(searchParams, page)
   const response = await api(`/products?${query.toString()}`, {
@@ -54,27 +41,15 @@ async function fetchProductsPage(searchParams: ResolvedSearchParams, page: numbe
 
 export default async function Home({ searchParams }: HomeProps) {
   const resolvedSearchParams = await searchParams
-  const requestedPage = Number(resolvedSearchParams.page) || 1
 
   const firstPage = await fetchProductsPage(resolvedSearchParams, 1)
+  const currentPage = resolveRequestedPage(resolvedSearchParams, firstPage.totalPages)
 
-  // Evita disparar N requisições à toa se alguém editar a URL para uma página inexistente
-  const currentPage = Math.min(Math.max(requestedPage, 1), firstPage.totalPages)
+  const pageToRender = currentPage === 1
+    ? firstPage
+    : await fetchProductsPage(resolvedSearchParams, currentPage)
 
-  // Busca em paralelo as páginas intermediárias: um link compartilhado com "?page=3"
-  // precisa chegar com os produtos das páginas 1, 2 e 3 já carregados
-  const remainingPages = Array.from(
-    { length: currentPage - 1 },
-    (_, index) => index + 2, // [2, 3, ..., currentPage]
-  )
-  const remainingResponses = await Promise.all(
-    remainingPages.map((page) => fetchProductsPage(resolvedSearchParams, page)),
-  )
-
-  const products = [
-    ...firstPage.products,
-    ...remainingResponses.flatMap((response) => response.products),
-  ]
+  const products = [...pageToRender.products]
 
   // Coloca os produtos indisponíveis no final da lista
   products.sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0))
@@ -119,7 +94,7 @@ export default async function Home({ searchParams }: HomeProps) {
       </div>
 
       <ProductList
-        key={buildProductsQuery(resolvedSearchParams, 1).toString()}
+        key={buildProductsQuery(resolvedSearchParams, currentPage).toString()}
         initialProducts={products}
         initialPage={currentPage}
         totalPages={firstPage.totalPages}
