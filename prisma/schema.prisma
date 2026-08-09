@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  password String
+  image String?
+  pendingEmail String?
+  emailVerificationPending Boolean @default(false)
+  emailVerificationSentAt String?
+  createdAt DateTime @default(now())
+  address Address[]
+}
+
+model Address {
+  id String @id @default(uuid())
+  userId String
+  street String
+  city String
+  state String
+  zipCode String
+  country String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
