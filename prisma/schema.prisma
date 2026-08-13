@@ -26,15 +26,19 @@ model User {
 }
 
 model Address {
-  id        String   @id @default(uuid())
-  userId    String
-  street    String
-  city      String
-  state     String
-  zipCode   String
-  country   String
-  isDefault Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  userId      String
+  label       String
+  receiptName String
+  street      String
+  number      String
+  complement  String?
+  zipCode     String
+  city        String
+  state       String
+  country     String   @default("BR")
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -48,10 +52,10 @@ enum Gender {
 }
 
 enum SizeType {
-  LETTER  // PP, P, M, G, GG, XG
+  LETTER // PP, P, M, G, GG, XG
   NUMERIC // roupa numerada (ex: 38, 40, 42)
-  SHOE    // calçado (ex: 36–48)
-  NONE    // sem tamanho (caderno, copo, etc.)
+  SHOE // calçado (ex: 36–48)
+  NONE // sem tamanho (caderno, copo, etc.)
 }
 
 enum Size {
@@ -77,44 +81,44 @@ enum Size {
 }
 
 model Category {
-  id        String    @id @default(uuid())
+  id        String   @id @default(uuid())
   name      String
-  slug      String    @unique
-  createdAt DateTime  @default(now())
+  slug      String   @unique
+  createdAt DateTime @default(now())
 
   products Product[]
 }
 
 model Product {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   title       String
-  slug        String   @unique
-  price       Decimal  @db.Decimal(10, 2)
+  slug        String  @unique
+  price       Decimal @db.Decimal(10, 2)
   description String
-  featured    Boolean  @default(false)
-  rating      Float    @default(0)
+  featured    Boolean @default(false)
+  rating      Float   @default(0)
 
-  gender      Gender   @default(UNISEX)
-  sizeType    SizeType @default(NONE)
+  gender   Gender   @default(UNISEX)
+  sizeType SizeType @default(NONE)
 
-  categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id])
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
 
-  images      ProductImage[]
-  variants    ProductVariant[]
-  reviews     Review[]
+  images   ProductImage[]
+  variants ProductVariant[]
+  reviews  Review[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([categoryId])
 }
 
 model ProductImage {
-  id        String  @id @default(uuid())
+  id        String @id @default(uuid())
   productId String
   url       String
-  position  Int     @default(0)
+  position  Int    @default(0)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 

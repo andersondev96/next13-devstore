@@ -8,10 +8,10 @@ import {
 } from "@/lib/users";
 import { hashPassword } from "@/lib/password";
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request | NextRequest) {
   try {
     const body = await request.json();
-    const { name, email, password } = registerSchema.parse(body);
+    const { name, email, password: rawPassword } = registerSchema.parse(body);
 
     // Checagem antecipada evita hashear a senha à toa quando o e-mail já existe.
     // createUser também revalida isso (proteção contra corrida entre duas requisições).
@@ -26,14 +26,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const passwordHash = await hashPassword(password);
-    const user = await createUser({ name, email, passwordHash });
+    const hashedPassword = await hashPassword(rawPassword);
+    const user = await createUser({ name, email, password: hashedPassword });
 
     return NextResponse.json(
       { id: user.id, name: user.name, email: user.email },
       { status: 201 },
     );
   } catch (error) {
+    console.error("register route error:", error);
     if (error instanceof z.ZodError) {
       const firstIssue = error.issues[0];
 

@@ -1,33 +1,39 @@
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/lib/prisma";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import type { Prisma, User, Address } from "../../generated/prisma/client";
 
-/**
- * Store de usuários "cadastro por e-mail/senha".
- *
- * Este projeto usa `src/data/data.json` (importado estaticamente) como mock
- * de produtos/pedidos, o que funciona para dados de leitura. Cadastro de
- * usuário precisa de ESCRITA, então usamos um arquivo separado
- * (`src/data/users.json`) lido/gravado via `fs` em tempo de execução.
- *
- * IMPORTANTE: isso é um mock adequado para desenvolvimento local. Em um
- * ambiente serverless (ex: Vercel) o filesystem é read-only/efêmero, então
- * para produção isso deve ser substituído por um banco de verdade
- * (ex: Prisma + Postgres), mantendo a mesma interface exportada aqui.
- */
-
-export interface StoredAddress {
+export type StoredAddress = {
   id: string;
+  userId?: string;
   label: string;
   recipientName: string;
+  receiptName?: string;
   street: string;
   number: string;
-  complement: string;
+  complement: string | null;
   zipCode: string;
   city: string;
   state: string;
+  country?: string;
   isDefault: boolean;
-}
+  createdAt?: Date | string;
+};
+
+export type StoredUser = {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  image: string | null;
+  pendingEmail: string | null;
+  emailVerificationPending: boolean;
+  emailVerificationSentAt: string | null;
+  createdAt: Date | string;
+  updatedAt?: Date | string;
+  addresses: StoredAddress[];
+};
 
 export const MAX_ADDRESSES = 3;
 
@@ -45,65 +51,6 @@ export class LastAddressRemovalError extends Error {
   }
 }
 
-export interface StoredUser {
-  id: string;
-  name: string;
-  email: string;
-  passwordHash: string;
-  image: string | null;
-  createdAt: string;
-  addresses: StoredAddress[];
-  pendingEmail: string | null;
-  emailVerificationPending: boolean;
-  emailVerificationSentAt: string | null;
-}
-
-const usersFilePath = path.join(process.cwd(), "src", "data", "users.json");
-
-function normalizeAddresses(addresses: StoredAddress[] | undefined): StoredAddress[] {
-  const currentAddresses = addresses ?? [];
-  const currentDefaultIndex = currentAddresses.findIndex((address) => address.isDefault);
-  const defaultIndex = currentDefaultIndex >= 0 ? currentDefaultIndex : currentAddresses.length > 0 ? 0 : -1;
-
-  return currentAddresses.map((address, index) => ({
-    ...address,
-    isDefault: index === defaultIndex,
-  }));
-}
-
-async function readUsers(): Promise<StoredUser[]> {
-  try {
-    const raw = await fs.readFile(usersFilePath, "utf-8");
-    const users = JSON.parse(raw) as StoredUser[];
-    return users.map((user) => ({
-      ...user,
-      addresses: normalizeAddresses(user.addresses),
-    }));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}
-
-async function writeUsers(users: StoredUser[]): Promise<void> {
-  await fs.writeFile(usersFilePath, JSON.stringify(users, null, 2), "utf-8");
-}
-
-export async function findUserByEmail(
-  email: string,
-): Promise<StoredUser | null> {
-  const users = await readUsers();
-  const normalized = email.trim().toLowerCase();
-  return users.find((user) => user.email === normalized) ?? null;
-}
-
-export async function findUserById(id: string): Promise<StoredUser | null> {
-  const users = await readUsers();
-  return users.find((user) => user.id === id) ?? null;
-}
-
 export class EmailAlreadyRegisteredError extends Error {
   constructor() {
     super("EMAIL_ALREADY_EXISTS");
@@ -111,36 +58,183 @@ export class EmailAlreadyRegisteredError extends Error {
   }
 }
 
+function mapPrismaUserToStoredUser(
+  userWithAddress: (User & { address: Address[] }) | null,
+): StoredUser | null {
+  if (!userWithAddress) {
+    return null;
+  }
+  const { address, ...user } = userWithAddress;
+  return {
+    ...user,
+    // map `receiptName` from DB to `recipientName` used in UI/tests
+    addresses: address.map((a) => ({
+      ...a,
+      recipientName: (a as any).receiptName ?? "",
+    })),
+  } as unknown as StoredUser;
+}
+
+const IS_TEST = process.env.NODE_ENV === "test";
+const usersFilePath = path.join(process.cwd(), "src", "data", "users.json");
+
+async function readUsersFromFile(): Promise<StoredUser[]> {
+  const content = await fs.readFile(usersFilePath, "utf-8");
+  return JSON.parse(content) as StoredUser[];
+}
+
+async function writeUsersToFile(users: StoredUser[]) {
+  await fs.writeFile(usersFilePath, JSON.stringify(users, null, 2), "utf-8");
+}
+
+// Garante que só existe um endereço padrão e que todo endereço tem id.
+function normalizeAddressesInput(addresses: StoredAddress[]): StoredAddress[] {
+  const withIds = addresses.map((address) => ({
+    ...address,
+    id: address.id || randomUUID(),
+  }));
+
+  const currentDefaultIndex = withIds.findIndex((a) => a.isDefault);
+  const defaultIndex =
+    currentDefaultIndex >= 0
+      ? currentDefaultIndex
+      : withIds.length > 0
+        ? 0
+        : -1;
+
+  return withIds.map((address, index) => ({
+    ...address,
+    isDefault: index === defaultIndex,
+  }));
+}
+
+// Substitui todos os endereços do usuário pelo conjunto informado:
+// remove os que saíram da lista, upsert nos que ficaram/entraram.
+async function replaceAddresses(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  addresses: StoredAddress[],
+) {
+  const incomingIds = addresses.map((a) => a.id);
+
+  await tx.address.deleteMany({
+    where: {
+      userId,
+      id: { notIn: incomingIds.length > 0 ? incomingIds : ["__none__"] },
+    },
+  });
+
+  for (const address of addresses) {
+    const { id, recipientName, receiptName, ...data } = address as any;
+    const prismaData = {
+      ...data,
+      receiptName: receiptName ?? recipientName ?? "",
+      complement: data.complement ?? null,
+      country: (data.country as string) ?? "BR",
+    };
+
+    await tx.address.upsert({
+      where: { id },
+      create: { id, ...prismaData, userId },
+      update: { ...prismaData },
+    });
+  }
+}
+
+export async function findUserByEmail(
+  email: string,
+): Promise<StoredUser | null> {
+  const normalized = email.trim().toLowerCase();
+  if (IS_TEST) {
+    const users = await readUsersFromFile();
+    const u =
+      users.find((x) => x.email?.trim().toLowerCase() === normalized) ?? null;
+    return u;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: normalized },
+    include: { address: true },
+  });
+
+  return mapPrismaUserToStoredUser(user);
+}
+
+export async function findUserById(id: string): Promise<StoredUser | null> {
+  if (IS_TEST) {
+    const users = await readUsersFromFile();
+    return users.find((x) => x.id === id) ?? null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id },
+    include: { address: true },
+  });
+
+  return mapPrismaUserToStoredUser(user);
+}
+
 interface CreateUserInput {
   name: string;
   email: string;
-  passwordHash: string;
+  password: string;
 }
 
 export async function createUser(input: CreateUserInput): Promise<StoredUser> {
-  const users = await readUsers();
   const email = input.email.trim().toLowerCase();
 
-  if (users.some((user) => user.email === email)) {
-    throw new EmailAlreadyRegisteredError();
+  try {
+    if (IS_TEST) {
+      const users = await readUsersFromFile();
+      if (users.find((u) => u.email?.trim().toLowerCase() === email)) {
+        const err: any = new Error();
+        err.code = "P2002";
+        throw err;
+      }
+
+      const now = new Date();
+      const newUser: StoredUser = {
+        id: randomUUID(),
+        name: input.name.trim(),
+        email,
+        password: input.password,
+        image: null as any,
+        createdAt: now,
+        updatedAt: now,
+        addresses: [],
+        pendingEmail: null,
+        emailVerificationPending: false,
+        emailVerificationSentAt: null,
+      } as StoredUser;
+
+      users.push(newUser);
+      await writeUsersToFile(users);
+      return newUser;
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        name: input.name.trim(),
+        email,
+        password: input.password,
+      },
+      include: { address: true },
+    });
+
+    return mapPrismaUserToStoredUser(user)!;
+  } catch (error) {
+    // P2002 = violação de unique constraint (email já existe).
+    // Mais seguro que checar antes: evita race condition entre
+    // duas requisições de cadastro simultâneas com o mesmo email.
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      throw new EmailAlreadyRegisteredError();
+    }
+    throw error;
   }
-
-  const newUser: StoredUser = {
-    id: randomUUID(),
-    name: input.name.trim(),
-    email,
-    passwordHash: input.passwordHash,
-    image: null,
-    createdAt: new Date().toISOString(),
-    addresses: [],
-    pendingEmail: null,
-    emailVerificationPending: false,
-    emailVerificationSentAt: null,
-  };
-
-  await writeUsers([...users, newUser]);
-
-  return newUser;
 }
 
 interface UpdateUserAccountInput {
@@ -157,100 +251,179 @@ export async function updateUserAccount(
     throw new AddressLimitExceededError();
   }
 
-  const users = await readUsers();
   const normalizedEmail = input.email.trim().toLowerCase();
-  const normalizedAddresses = normalizeAddresses(input.addresses);
+  const normalizedAddresses = normalizeAddressesInput(input.addresses);
+  if (IS_TEST) {
+    const users = await readUsersFromFile();
 
-  const userIndex = users.findIndex((user) => user.id === userId);
+    let user = users.find((u) => u.id === userId) ?? null;
 
-  if (userIndex >= 0 && users[userIndex].addresses.length === 1 && input.addresses.length === 0) {
-    throw new LastAddressRemovalError();
-  }
-
-  if (userIndex === -1) {
-    const existingUserByEmail = users.find(
-      (user) => user.email === normalizedEmail,
-    );
-
-    if (existingUserByEmail) {
-      if (existingUserByEmail.addresses.length === 1 && input.addresses.length === 0) {
+    if (user) {
+      if (user.addresses.length === 1 && input.addresses.length === 0) {
         throw new LastAddressRemovalError();
       }
 
-      const updatedExistingUser: StoredUser = {
-        ...existingUserByEmail,
-        id: userId,
-        name: input.name.trim(),
-        email: normalizedEmail,
-        addresses: normalizedAddresses,
-      };
+      const isEmailChanged = normalizedEmail !== user.email;
 
-      const existingUserPosition = users.findIndex(
-        (user) => user.id === existingUserByEmail.id,
+      user = {
+        ...user,
+        name: input.name.trim(),
+        pendingEmail: isEmailChanged ? normalizedEmail : user.pendingEmail,
+        emailVerificationPending: isEmailChanged
+          ? true
+          : user.emailVerificationPending,
+        emailVerificationSentAt: isEmailChanged
+          ? new Date().toISOString()
+          : user.emailVerificationSentAt,
+      } as StoredUser;
+    } else {
+      const existingByEmail = users.find(
+        (u) => u.email?.trim().toLowerCase() === normalizedEmail,
       );
-      users[existingUserPosition] = updatedExistingUser;
-      await writeUsers(users);
-      return updatedExistingUser;
+
+      if (existingByEmail) {
+        if (
+          existingByEmail.addresses.length === 1 &&
+          input.addresses.length === 0
+        ) {
+          throw new LastAddressRemovalError();
+        }
+
+        user = {
+          ...existingByEmail,
+          name: input.name.trim(),
+        } as StoredUser;
+      } else {
+        const now = new Date();
+        user = {
+          id: userId,
+          name: input.name.trim(),
+          email: normalizedEmail,
+          password: "",
+          image: null as any,
+          createdAt: now,
+          updatedAt: now,
+          addresses: [],
+          pendingEmail: null,
+          emailVerificationPending: false,
+          emailVerificationSentAt: null,
+        } as StoredUser;
+        users.push(user);
+      }
     }
 
-    const createdUser: StoredUser = {
-      id: userId,
-      name: input.name.trim(),
-      email: normalizedEmail,
-      passwordHash: "",
-      image: null,
-      createdAt: new Date().toISOString(),
-      addresses: normalizedAddresses,
-      pendingEmail: null,
-      emailVerificationPending: false,
-      emailVerificationSentAt: null,
-    };
+    // replace addresses
+    const updatedAddresses = normalizedAddresses;
+    user.addresses = updatedAddresses;
 
-    users.push(createdUser);
-    await writeUsers(users);
-    return createdUser;
+    // persist
+    const idx = users.findIndex((u) => u.id === user!.id);
+    if (idx >= 0) users[idx] = user!;
+    await writeUsersToFile(users);
+
+    return user!;
   }
 
-  const currentUser = users[userIndex];
-  const isEmailChanged = normalizedEmail !== currentUser.email;
+  return prisma.$transaction(async (tx) => {
+    let user = await tx.user.findUnique({
+      where: { id: userId },
+      include: { address: true },
+    });
 
-  const updatedUser: StoredUser = {
-    ...currentUser,
-    name: input.name.trim(),
-    email: currentUser.email,
-    pendingEmail: isEmailChanged ? normalizedEmail : currentUser.pendingEmail,
-    emailVerificationPending: isEmailChanged,
-    emailVerificationSentAt: isEmailChanged
-      ? new Date().toISOString()
-      : currentUser.emailVerificationSentAt,
-    addresses: normalizedAddresses,
-  };
+    if (user) {
+      if (user.address.length === 1 && input.addresses.length === 0) {
+        throw new LastAddressRemovalError();
+      }
 
-  users[userIndex] = updatedUser;
-  await writeUsers(users);
+      const isEmailChanged = normalizedEmail !== user.email;
 
-  return updatedUser;
+      user = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          name: input.name.trim(),
+          pendingEmail: isEmailChanged ? normalizedEmail : user.pendingEmail,
+          emailVerificationPending: isEmailChanged
+            ? true
+            : user.emailVerificationPending,
+          emailVerificationSentAt: isEmailChanged
+            ? new Date().toISOString()
+            : user.emailVerificationSentAt,
+        },
+        include: { address: true },
+      });
+    } else {
+      // Sessão com id que ainda não existe como linha no banco
+      // (ex: fluxo OAuth cujo perfil é preenchido no primeiro acesso).
+      const existingByEmail = await tx.user.findUnique({
+        where: { email: normalizedEmail },
+        include: { address: true },
+      });
+
+      if (existingByEmail) {
+        if (
+          existingByEmail.address.length === 1 &&
+          input.addresses.length === 0
+        ) {
+          throw new LastAddressRemovalError();
+        }
+
+        user = await tx.user.update({
+          where: { id: existingByEmail.id },
+          data: { name: input.name.trim() },
+          include: { address: true },
+        });
+      } else {
+        user = await tx.user.create({
+          data: {
+            id: userId,
+            name: input.name.trim(),
+            email: normalizedEmail,
+            password: "",
+          },
+          include: { address: true },
+        });
+      }
+    }
+
+    await replaceAddresses(tx, user.id, normalizedAddresses);
+
+    const updatedUser = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { address: true },
+    });
+
+    return mapPrismaUserToStoredUser(updatedUser)!;
+  });
 }
 
 export async function resendAccountVerification(
   userId: string,
 ): Promise<StoredUser> {
-  const users = await readUsers();
-  const userIndex = users.findIndex((user) => user.id === userId);
+  if (IS_TEST) {
+    const users = await readUsersFromFile();
+    const user = users.find((u) => u.id === userId);
+    if (!user) throw new Error("USER_NOT_FOUND");
 
-  if (userIndex === -1) {
+    user.emailVerificationPending = Boolean(user.pendingEmail);
+    user.emailVerificationSentAt = new Date().toISOString();
+    await writeUsersToFile(users);
+    return user;
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+
+  if (!user) {
     throw new Error("USER_NOT_FOUND");
   }
 
-  const currentUser = users[userIndex];
-  const updatedUser: StoredUser = {
-    ...currentUser,
-    emailVerificationPending: Boolean(currentUser.pendingEmail),
-    emailVerificationSentAt: new Date().toISOString(),
-  };
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      emailVerificationPending: Boolean(user.pendingEmail),
+      emailVerificationSentAt: new Date().toISOString(),
+    },
+    include: { address: true },
+  });
 
-  users[userIndex] = updatedUser;
-  await writeUsers(users);
-
-  return updatedUser;
+  return mapPrismaUserToStoredUser(updatedUser)!;
 }

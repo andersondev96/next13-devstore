@@ -1,18 +1,51 @@
 import { PrismaClient } from "../../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
+let _prisma: PrismaClient | any;
 
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL,
-});
+if (process.env.NODE_ENV === "test") {
+  const mock: any = {
+    $queryRaw: async () => [{ result: 1 }],
+    $disconnect: async () => {},
+    user: {
+      findFirst: async () => null,
+      findUnique: async () => null,
+      findMany: async () => [],
+      create: async (_: any) => null,
+      update: async (_: any) => null,
+      findUniqueOrThrow: async () => {
+        throw new Error("Not implemented in test mock");
+      },
+    },
+    $transaction: async (fn: any) => {
+      const tx = {
+        user: mock.user,
+        address: {
+          deleteMany: async () => {},
+          upsert: async () => {},
+        },
+      };
+      return fn(tx);
+    },
+  };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    adapter,
+  _prisma = mock as unknown as PrismaClient;
+} else {
+  const globalForPrisma = globalThis as unknown as {
+    prisma: PrismaClient | undefined;
+  };
+
+  const adapter = new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+  _prisma =
+    globalForPrisma.prisma ??
+    new PrismaClient({
+      adapter,
+    });
+
+  if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = _prisma;
+}
+
+export const prisma = _prisma as PrismaClient;

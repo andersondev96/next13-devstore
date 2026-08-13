@@ -15,8 +15,13 @@ export async function hashPassword(password: string): Promise<string> {
  * Compara uma senha em texto puro com um hash previamente armazenado.
  */
 export async function verifyPassword(
-  password: string,
-  passwordHash: string,
+  plain: string,
+  hash: string,
 ): Promise<boolean> {
-  return bcrypt.compare(password, passwordHash);
+  return bcrypt.compare(plain, hash);
+}
+
+// Expose a test helper that calls bcrypt.compare directly (optional)
+export async function compareHash(plain: string, hash: string) {
+  return bcrypt.compare(plain, hash);
 }

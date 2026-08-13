@@ -40,7 +40,7 @@ const providers: AuthOptions["providers"] = [
 
       const isValidPassword = await verifyPassword(
         credentials.password,
-        user.passwordHash,
+        user.password,
       );
       if (!isValidPassword) {
         return null;

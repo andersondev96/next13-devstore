@@ -151,7 +151,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           id: session.user.id,
           name: session.user.name ?? 'Cliente Lumen',
           email: session.user.email ?? '',
-          passwordHash: '',
+          password: '',
           image: session.user.image ?? null,
           createdAt: new Date().toISOString(),
           addresses: [],
