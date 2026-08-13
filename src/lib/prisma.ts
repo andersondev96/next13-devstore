@@ -3,7 +3,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 let _prisma: PrismaClient | any;
 
-if (process.env.NODE_ENV === "test") {
+// If running tests, or running locally without a DATABASE_URL, provide a
+// lightweight mock so the dev server and tests don't fail when PostgreSQL is
+// not available. In production we always use the real Prisma client.
+if (
+  process.env.NODE_ENV === "test" ||
+  (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production")
+) {
   const mock: any = {
     $queryRaw: async () => [{ result: 1 }],
     $disconnect: async () => {},
