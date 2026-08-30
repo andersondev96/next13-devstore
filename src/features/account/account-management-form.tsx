@@ -59,7 +59,7 @@ function isAddressEmpty(address: StoredAddress) {
         address.zipCode,
         address.city,
         address.state,
-    ].every((value) => !value.trim())
+    ].every((value) => !(value ?? '').trim())
 }
 
 function normalizeZipCode(value: string) {
@@ -130,7 +130,10 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
             id: initialUser.id,
             name: formState.name,
             email: formState.email,
-            addresses: formState.addresses,
+            addresses: formState.addresses.map((address) => ({
+                ...address,
+                complement: address.complement ?? undefined,
+            })),
         })
 
         setIsSubmitting(false)
@@ -406,7 +409,7 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                                     <div>
                                         <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Complemento</label>
                                         <input
-                                            value={address.complement}
+                                            value={address.complement ?? ''}
                                             onChange={(event) => handleAddressChange(index, 'complement', event.target.value)}
                                             className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
                                             placeholder="Apto 12"

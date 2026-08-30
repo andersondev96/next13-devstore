@@ -10,7 +10,17 @@ import { hashPassword } from "@/lib/password";
 
 export async function POST(request: Request | NextRequest) {
   try {
-    const body = await request.json();
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { message: "Envie um JSON válido para criar a conta." },
+        { status: 400 },
+      );
+    }
+
     const { name, email, password: rawPassword } = registerSchema.parse(body);
 
     // Checagem antecipada evita hashear a senha à toa quando o e-mail já existe.

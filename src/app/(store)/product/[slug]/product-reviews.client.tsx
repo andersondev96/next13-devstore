@@ -1,8 +1,8 @@
 'use client'
 
-import { auth } from '@/auth'
 import { api } from '@/data/api'
 import { Star } from 'lucide-react'
+import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
 
 interface Review {
@@ -17,27 +17,8 @@ interface ProductReviewsProps {
     productSlug: string
 }
 
-// Mock useSession for demonstration purposes, as Auth.js setup is not in context.
-// It uses the mock `auth()` function to simulate a session.
-const useMockSession = () => {
-    const [session, setSession] =
-        useState<Awaited<ReturnType<typeof auth>> | null>(null)
-    const [status, setStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading')
-
-    useEffect(() => {
-        async function fetchSession() {
-            const sessionData = await auth()
-            setSession(sessionData)
-            setStatus(sessionData ? 'authenticated' : 'unauthenticated')
-        }
-        fetchSession()
-    }, [])
-
-    return { data: session, status }
-}
-
 export function ProductReviews({ productSlug }: ProductReviewsProps) {
-    const { data: session, status } = useMockSession()
+    const { status } = useSession()
 
     const [reviews, setReviews] = useState<Review[]>([])
     const [isLoading, setIsLoading] = useState(true)

@@ -4,7 +4,7 @@ import { Card } from '@/shared/ui/components/card'
 import { SectionTitle } from '@/shared/ui/components/section-title'
 import { authOptions, socialProviders } from '@/lib/auth'
 import { getOrdersByUserId } from '@/data/orders'
-import { findUserById } from '@/lib/users'
+import { findUserById, toPublicStoredUser } from '@/lib/users'
 import { Metadata } from 'next'
 import { getServerSession } from 'next-auth/next'
 import Image from 'next/image'
@@ -59,7 +59,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   // Só aceitamos redirecionar para rotas internas (defesa extra além do
   // `redirect` callback do NextAuth, que já faz essa checagem).
   const safeCallbackUrl =
-    callbackUrl && callbackUrl.startsWith('/') ? callbackUrl : '/account'
+    callbackUrl && callbackUrl.startsWith('/') && !callbackUrl.startsWith('//')
+      ? callbackUrl
+      : '/account'
 
   if (!session?.user) {
     return (
@@ -104,6 +106,10 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   const orders = await getOrdersByUserId(session.user.id)
   const accountUser = await findUserById(session.user.id)
 
+  const publicAccountUser = accountUser
+    ? { ...toPublicStoredUser(accountUser), password: '' }
+    : null
+
   return (
     <div className="space-y-8">
       <Card className="p-6 sm:p-8">
@@ -147,7 +153,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       </Card>
 
       <section className="space-y-4">
-        <AccountPageContent initialUser={accountUser ?? {
+        <AccountPageContent initialUser={publicAccountUser ?? {
           id: session.user.id,
           name: session.user.name ?? 'Cliente Lumen',
           email: session.user.email ?? '',

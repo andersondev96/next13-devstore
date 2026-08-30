@@ -35,6 +35,13 @@ export type StoredUser = {
   addresses: StoredAddress[];
 };
 
+export type PublicStoredUser = Omit<StoredUser, "password">;
+
+export function toPublicStoredUser(user: StoredUser): PublicStoredUser {
+  const { password: _password, ...publicUser } = user;
+  return publicUser;
+}
+
 export const MAX_ADDRESSES = 3;
 
 export class AddressLimitExceededError extends Error {
@@ -133,11 +140,18 @@ async function replaceAddresses(
       country: (data.country as string) ?? "BR",
     };
 
-    await tx.address.upsert({
-      where: { id },
-      create: { id, ...prismaData, userId },
-      update: { ...prismaData },
+    // O id de um endereço vem do cliente. Só atualizamos por id depois de
+    // confirmar que ele pertence ao usuário autenticado; caso contrário,
+    // um usuário poderia sobrescrever o endereço de outra conta.
+    const ownedAddress = await tx.address.findFirst({
+      where: { id, userId },
     });
+
+    if (ownedAddress) {
+      await tx.address.update({ where: { id }, data: prismaData });
+    } else {
+      await tx.address.create({ data: { id, ...prismaData, userId } });
+    }
   }
 }
 
@@ -235,6 +249,73 @@ export async function createUser(input: CreateUserInput): Promise<StoredUser> {
     }
     throw error;
   }
+}
+
+interface OAuthUserInput {
+  email: string;
+  name: string;
+  image?: string | null;
+}
+
+/** Cria ou atualiza o perfil local usado por um login social. */
+export async function upsertOAuthUser(
+  input: OAuthUserInput,
+): Promise<StoredUser> {
+  const email = input.email.trim().toLowerCase();
+  const name = input.name.trim() || "Cliente Lumen";
+
+  if (IS_TEST) {
+    const users = await readUsersFromFile();
+    const existing = users.find(
+      (user) => user.email?.trim().toLowerCase() === email,
+    );
+
+    if (existing) {
+      existing.name = name;
+      existing.image = input.image ?? existing.image ?? null;
+      existing.updatedAt = new Date();
+      await writeUsersToFile(users);
+      return existing;
+    }
+
+    const now = new Date();
+    const newUser: StoredUser = {
+      id: randomUUID(),
+      name,
+      email,
+      // Usuários sociais não possuem senha local. O login por credenciais
+      // continua recusando esse valor porque bcrypt não valida string vazia.
+      password: "",
+      image: input.image ?? null,
+      createdAt: now,
+      updatedAt: now,
+      addresses: [],
+      pendingEmail: null,
+      emailVerificationPending: false,
+      emailVerificationSentAt: null,
+    };
+
+    users.push(newUser);
+    await writeUsersToFile(users);
+    return newUser;
+  }
+
+  const user = await prisma.user.upsert({
+    where: { email },
+    create: {
+      name,
+      email,
+      password: "",
+      image: input.image ?? null,
+    },
+    update: {
+      name,
+      image: input.image ?? null,
+    },
+    include: { address: true },
+  });
+
+  return mapPrismaUserToStoredUser(user)!;
 }
 
 interface UpdateUserAccountInput {

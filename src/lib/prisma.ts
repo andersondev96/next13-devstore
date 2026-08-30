@@ -3,13 +3,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 let _prisma: PrismaClient | any;
 
-// If running tests, or running locally without a DATABASE_URL, provide a
-// lightweight mock so the dev server and tests don't fail when PostgreSQL is
-// not available. In production we always use the real Prisma client.
-if (
-  process.env.NODE_ENV === "test" ||
-  (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production")
-) {
+// Os testes unitários não precisam iniciar uma conexão com o PostgreSQL. Fora
+// deles, a aplicação deve sempre usar o banco configurado; um mock em
+// desenvolvimento escondia erros de configuração e fazia o login parecer
+// funcionar sem persistir os dados.
+if (process.env.NODE_ENV === "test") {
   const mock: any = {
     $queryRaw: async () => [{ result: 1 }],
     $disconnect: async () => {},
@@ -41,9 +39,15 @@ if (
     prisma: PrismaClient | undefined;
   };
 
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
-  });
+  const databaseUrl = process.env.DATABASE_URL;
+
+  if (!databaseUrl) {
+    throw new Error(
+      "DATABASE_URL não configurada. Defina a conexão do PostgreSQL antes de iniciar a aplicação.",
+    );
+  }
+
+  const adapter = new PrismaPg({ connectionString: databaseUrl });
 
   _prisma =
     globalForPrisma.prisma ??

@@ -6,9 +6,13 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import {
   type StoredUser,
+  type PublicStoredUser,
   type StoredAddress,
   MAX_ADDRESSES,
+  EmailAlreadyRegisteredError,
   LastAddressRemovalError,
+  findUserByEmail,
+  toPublicStoredUser,
   updateUserAccount,
   resendAccountVerification,
 } from "@/lib/users";
@@ -48,7 +52,7 @@ export interface AccountActionResult {
   pendingEmail?: string | null;
   emailVerificationPending?: boolean;
   emailVerificationSentAt?: string | null;
-  user?: StoredUser;
+  user?: PublicStoredUser;
 }
 
 function toErrorMap(error: z.ZodError) {
@@ -88,6 +92,12 @@ export async function updateAccountAction(
   let user: StoredUser;
 
   try {
+    const userWithEmail = await findUserByEmail(parsed.data.email);
+
+    if (userWithEmail && userWithEmail.id !== session.user.id) {
+      throw new EmailAlreadyRegisteredError();
+    }
+
     user = await updateUserAccount(session.user.id, {
       name: parsed.data.name,
       email: parsed.data.email,
@@ -113,6 +123,14 @@ export async function updateAccountAction(
       };
     }
 
+    if (error instanceof EmailAlreadyRegisteredError) {
+      return {
+        success: false,
+        message: "Este e-mail já está vinculado a outra conta.",
+        errors: { email: "Este e-mail já está vinculado a outra conta." },
+      };
+    }
+
     throw error;
   }
 
@@ -124,7 +142,7 @@ export async function updateAccountAction(
     pendingEmail: user.pendingEmail,
     emailVerificationPending: user.emailVerificationPending,
     emailVerificationSentAt: user.emailVerificationSentAt,
-    user,
+    user: toPublicStoredUser(user),
   };
 }
 
@@ -133,7 +151,14 @@ export async function resendVerificationAction(
 ): Promise<AccountActionResult> {
   const session = await getServerSession(authOptions);
 
-  const resolvedUserId = userId ?? session?.user?.id;
+  if (userId && userId !== session?.user?.id) {
+    return {
+      success: false,
+      message: "Você não pode reenviar a verificação de outra conta.",
+    };
+  }
+
+  const resolvedUserId = session?.user?.id;
 
   if (!resolvedUserId) {
     return {
@@ -142,7 +167,20 @@ export async function resendVerificationAction(
     };
   }
 
-  const user = await resendAccountVerification(resolvedUserId);
+  let user: StoredUser;
+
+  try {
+    user = await resendAccountVerification(resolvedUserId);
+  } catch (error) {
+    if (error instanceof Error && error.message === "USER_NOT_FOUND") {
+      return {
+        success: false,
+        message: "Conta não encontrada. Entre novamente.",
+      };
+    }
+
+    throw error;
+  }
 
   return {
     success: true,
@@ -150,6 +188,6 @@ export async function resendVerificationAction(
     pendingEmail: user.pendingEmail,
     emailVerificationPending: user.emailVerificationPending,
     emailVerificationSentAt: user.emailVerificationSentAt,
-    user,
+    user: toPublicStoredUser(user),
   };
 }
