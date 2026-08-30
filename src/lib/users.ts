@@ -58,6 +58,13 @@ export class LastAddressRemovalError extends Error {
   }
 }
 
+export class AddressOwnershipError extends Error {
+  constructor() {
+    super("ADDRESS_DOES_NOT_BELONG_TO_USER");
+    this.name = "AddressOwnershipError";
+  }
+}
+
 export class EmailAlreadyRegisteredError extends Error {
   constructor() {
     super("EMAIL_ALREADY_EXISTS");
@@ -75,10 +82,15 @@ function mapPrismaUserToStoredUser(
   return {
     ...user,
     // map `receiptName` from DB to `recipientName` used in UI/tests
-    addresses: address.map((a) => ({
-      ...a,
-      recipientName: (a as any).receiptName ?? "",
-    })),
+    addresses: [...address]
+      .sort((a, b) => {
+        if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      })
+      .map((a) => ({
+        ...a,
+        recipientName: (a as any).receiptName ?? "",
+      })),
   } as unknown as StoredUser;
 }
 
@@ -96,10 +108,14 @@ async function writeUsersToFile(users: StoredUser[]) {
 
 // Garante que só existe um endereço padrão e que todo endereço tem id.
 function normalizeAddressesInput(addresses: StoredAddress[]): StoredAddress[] {
-  const withIds = addresses.map((address) => ({
-    ...address,
-    id: address.id || randomUUID(),
-  }));
+  const usedIds = new Set<string>();
+  const withIds = addresses.map((address) => {
+    const requestedId = address.id?.trim();
+    const id = requestedId && !usedIds.has(requestedId) ? requestedId : randomUUID();
+
+    usedIds.add(id);
+    return { ...address, id };
+  });
 
   const currentDefaultIndex = withIds.findIndex((a) => a.isDefault);
   const defaultIndex =
@@ -116,7 +132,7 @@ function normalizeAddressesInput(addresses: StoredAddress[]): StoredAddress[] {
 }
 
 // Substitui todos os endereços do usuário pelo conjunto informado:
-// remove os que saíram da lista, upsert nos que ficaram/entraram.
+// remove os que saíram da lista e atualiza/cria os que ficaram/entraram.
 async function replaceAddresses(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -131,6 +147,13 @@ async function replaceAddresses(
     },
   });
 
+  // Limpa o padrão antes de aplicar o novo conjunto para que a troca de
+  // endereço padrão também funcione quando há uma constraint única no banco.
+  await tx.address.updateMany({
+    where: { userId },
+    data: { isDefault: false },
+  });
+
   for (const address of addresses) {
     const { id, recipientName, receiptName, ...data } = address as any;
     const prismaData = {
@@ -143,11 +166,13 @@ async function replaceAddresses(
     // O id de um endereço vem do cliente. Só atualizamos por id depois de
     // confirmar que ele pertence ao usuário autenticado; caso contrário,
     // um usuário poderia sobrescrever o endereço de outra conta.
-    const ownedAddress = await tx.address.findFirst({
-      where: { id, userId },
-    });
+    const existingAddress = await tx.address.findUnique({ where: { id } });
 
-    if (ownedAddress) {
+    if (existingAddress && existingAddress.userId !== userId) {
+      throw new AddressOwnershipError();
+    }
+
+    if (existingAddress) {
       await tx.address.update({ where: { id }, data: prismaData });
     } else {
       await tx.address.create({ data: { id, ...prismaData, userId } });

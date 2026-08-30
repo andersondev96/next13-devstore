@@ -9,6 +9,7 @@ import {
   type PublicStoredUser,
   type StoredAddress,
   MAX_ADDRESSES,
+  AddressOwnershipError,
   EmailAlreadyRegisteredError,
   LastAddressRemovalError,
   findUserByEmail,
@@ -128,6 +129,14 @@ export async function updateAccountAction(
         success: false,
         message: "Este e-mail já está vinculado a outra conta.",
         errors: { email: "Este e-mail já está vinculado a outra conta." },
+      };
+    }
+
+    if (error instanceof AddressOwnershipError) {
+      return {
+        success: false,
+        message: "Um dos endereços selecionados não pertence a esta conta.",
+        errors: { addresses: "Atualize a página e tente novamente." },
       };
     }
 
