@@ -1,15 +1,15 @@
 import { z } from "zod";
-import data from "../data.json";
+import { getProductBySlug } from "@/lib/products";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
   _: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
   const { slug } = await params;
   z.string().parse(slug);
-  const product = data.products.find((product) => product.slug === slug);
+  const product = await getProductBySlug(slug);
 
   if (!product) {
     return Response.json({ message: "Product not found." }, { status: 404 });

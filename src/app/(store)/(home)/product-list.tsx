@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Product } from '@/data/types/product'
 import { useCart } from '@/context/cart-context'
 import { ProductCard } from './product-card'
@@ -11,6 +11,16 @@ interface ProductsResponse {
     page: number
     totalPages: number
     total: number
+}
+
+function isProductsResponse(data: unknown): data is ProductsResponse {
+    if (!data || typeof data !== 'object') return false
+
+    const response = data as Partial<ProductsResponse>
+    return Array.isArray(response.products)
+        && typeof response.page === 'number'
+        && typeof response.totalPages === 'number'
+        && typeof response.total === 'number'
 }
 
 interface ProductListProps {
@@ -26,13 +36,13 @@ export function ProductList({
     totalPages,
     basePath = '/',
 }: ProductListProps) {
-    const router = useRouter()
     const searchParams = useSearchParams()
     const { getQuantityInCart } = useCart()
 
     const [products, setProducts] = useState(initialProducts)
     const [page, setPage] = useState(initialPage)
     const [isLoading, setIsLoading] = useState(false)
+    const [loadError, setLoadError] = useState<string | null>(null)
     const sentinelRef = useRef<HTMLDivElement>(null)
 
     const hasMore = page < totalPages
@@ -56,7 +66,7 @@ export function ProductList({
     }, [products, getQuantityInCart])
 
     const loadMore = useCallback(async () => {
-        if (isLoading || !hasMore) return
+        if (isLoading || !hasMore || loadError) return
 
         setIsLoading(true)
 
@@ -64,18 +74,35 @@ export function ProductList({
         const params = new URLSearchParams(searchParams.toString())
         params.set('page', String(nextPage))
 
-        const response = await fetch(`/api/products?${params.toString()}`)
-        const data: ProductsResponse = await response.json()
+        try {
+            const response = await fetch(`/api/products?${params.toString()}`)
+            const data: unknown = await response.json()
 
-        // A ordenação final é toda responsabilidade do useMemo acima, então
-        // aqui só concatenamos os produtos recém-carregados.
-        setProducts((current) => [...current, ...data.products])
-        setPage(nextPage)
-        setIsLoading(false)
+            if (!response.ok || !isProductsResponse(data)) {
+                throw new Error('Resposta inválida ao carregar produtos.')
+            }
 
-        // Mantém a URL compartilhável, sem recarregar a página nem rolar para o topo
-        router.replace(`${basePath}?${params.toString()}`, { scroll: false })
-    }, [hasMore, isLoading, page, router, searchParams, basePath])
+            // A ordenação final é toda responsabilidade do useMemo acima, então
+            // aqui só concatenamos os produtos recém-carregados.
+            setProducts((current) => [...current, ...data.products])
+            setPage(data.page)
+            setLoadError(null)
+
+            // Atualiza a URL sem disparar uma nova navegação do App Router. Uma
+            // navegação aqui faria a página buscar somente a nova página no
+            // servidor e substituiria a lista acumulada no cliente.
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${basePath}?${params.toString()}`,
+            )
+        } catch (error) {
+            console.error('Falha ao carregar mais produtos:', error)
+            setLoadError('Não foi possível carregar mais produtos. Tente novamente.')
+        } finally {
+            setIsLoading(false)
+        }
+    }, [hasMore, isLoading, loadError, page, searchParams, basePath])
 
     // Carrega automaticamente ao rolar até o fim da lista
     useEffect(() => {
@@ -113,14 +140,27 @@ export function ProductList({
 
             <div ref={sentinelRef} className="flex justify-center py-4">
                 {hasMore ? (
-                    <button
-                        type="button"
-                        onClick={loadMore}
-                        disabled={isLoading}
-                        className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700 disabled:opacity-50"
-                    >
-                        {isLoading ? 'Carregando...' : 'Carregar mais'}
-                    </button>
+                    loadError ? (
+                        <div className="flex flex-col items-center gap-2 text-center">
+                            <p className="text-sm text-red-400">{loadError}</p>
+                            <button
+                                type="button"
+                                onClick={() => setLoadError(null)}
+                                className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700"
+                            >
+                                Tentar novamente
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={loadMore}
+                            disabled={isLoading}
+                            className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700 disabled:opacity-50"
+                        >
+                            {isLoading ? 'Carregando...' : 'Carregar mais'}
+                        </button>
+                    )
                 ) : (
                     <p className="text-sm text-zinc-500">Você chegou ao fim</p>
                 )}

@@ -1,8 +1,7 @@
 "use server";
 
 import { z } from "zod";
-
-import data from "../data.json";
+import { validateProductQuantity } from "@/lib/products";
 
 const changeQuantityInputSchema = z.object({
   productId: z.number().int().positive(),
@@ -44,12 +43,12 @@ export async function changeCartItemQuantityAction(
     };
   }
 
-  // Simula latência de rede/banco.
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  const productResult = await validateProductQuantity(
+    parsed.data.productId,
+    parsed.data.quantity,
+  );
 
-  const product = data.products.find((p) => p.id === parsed.data.productId);
-
-  if (!product) {
+  if (!productResult.product) {
     return {
       success: false,
       message: "Produto não encontrado.",
@@ -57,18 +56,12 @@ export async function changeCartItemQuantityAction(
     };
   }
 
-  if (parsed.data.quantity > product.stock) {
+  if (parsed.data.quantity > productResult.product.stock) {
     return {
       success: false,
-      message: `Quantidade indisponível. Restam apenas ${product.stock} unidade(s) em estoque.`,
-      product: {
-        id: product.id,
-        title: product.title,
-        price: product.price,
-        image: product.image,
-        stock: product.stock,
-      },
-      quantity: product.stock,
+      message: `Quantidade indisponível. Restam apenas ${productResult.product.stock} unidade(s) em estoque.`,
+      product: productResult.product,
+      quantity: productResult.product.stock,
     };
   }
 
@@ -78,13 +71,7 @@ export async function changeCartItemQuantityAction(
       parsed.data.quantity === 0
         ? "Produto removido do carrinho."
         : "Carrinho atualizado.",
-    product: {
-      id: product.id,
-      title: product.title,
-      price: product.price,
-      image: product.image,
-      stock: product.stock,
-    },
+      product: productResult.product,
     quantity: parsed.data.quantity,
   };
 }

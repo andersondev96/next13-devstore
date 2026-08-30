@@ -65,6 +65,8 @@ enum Size {
   G
   GG
   XG
+  S34
+  S35
   S36
   S37
   S38
@@ -91,12 +93,14 @@ model Category {
 
 model Product {
   id          String  @id @default(uuid())
+  externalId  Int     @unique @default(autoincrement())
   title       String
   slug        String  @unique
   price       Decimal @db.Decimal(10, 2)
   description String
   featured    Boolean @default(false)
   rating      Float   @default(0)
+  ratingCount Int     @default(0)
 
   gender   Gender   @default(UNISEX)
   sizeType SizeType @default(NONE)

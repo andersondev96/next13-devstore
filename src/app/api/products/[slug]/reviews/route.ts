@@ -1,99 +1,115 @@
-import { auth } from '@/auth'
-import data from '../../data.json'
-import { z } from 'zod'
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { getProductRecordBySlug } from "@/lib/products";
+import { z } from "zod";
 
-interface Review {
-  id: number
-  productId: number
-  userId: string
-  author: string
-  rating: number
-  comment: string
-  createdAt: string
-}
+export const dynamic = "force-dynamic";
 
 const reviewInputSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().min(3).max(500),
-})
+});
 
-const reviewsByProductId = new Map<number, Review[]>(
-  data.reviews.reduce((map, review) => {
-    const current = map.get(review.productId) ?? []
-
-    map.set(review.productId, [...current, review as Review])
-
-    return map
-  }, new Map<number, Review[]>()),
-)
-
-function getProductBySlug(slug: string) {
-  return data.products.find((product) => product.slug === slug)
-}
-
-function getNextReviewId() {
-  return (
-    Array.from(reviewsByProductId.values()).reduce(
-      (maxId, reviews) =>
-        Math.max(maxId, ...reviews.map((review) => review.id)),
-      0,
-    ) + 1
-  )
+function mapReview(
+  review: {
+    id: string;
+    userId: string;
+    rating: number;
+    comment: string;
+    createdAt: Date;
+    user: { name: string };
+  },
+  productId: number,
+) {
+  return {
+    id: review.id,
+    productId,
+    userId: review.userId,
+    author: review.user.name,
+    rating: review.rating,
+    comment: review.comment,
+    createdAt: review.createdAt.toISOString(),
+  };
 }
 
 export async function GET(
   _: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  const { slug } = await params
-  const product = getProductBySlug(slug)
+  const { slug } = await params;
+  const product = await getProductRecordBySlug(slug);
 
   if (!product) {
-    return Response.json({ message: 'Product not found.' }, { status: 404 })
+    return Response.json({ message: "Product not found." }, { status: 404 });
   }
 
-  const reviews = [...(reviewsByProductId.get(product.id) ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  )
+  const reviews = await prisma.review.findMany({
+    where: { productId: product.id },
+    include: { user: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+  });
 
-  return Response.json(reviews)
+  return Response.json(
+    reviews.map((review) => mapReview(review, product.externalId)),
+  );
 }
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  const session = await auth()
-  const { slug } = await params
-  const product = getProductBySlug(slug)
+  const session = await auth();
+  const { slug } = await params;
+  const product = await getProductRecordBySlug(slug);
 
   if (!product) {
-    return Response.json({ message: 'Product not found.' }, { status: 404 })
+    return Response.json({ message: "Product not found." }, { status: 404 });
   }
 
   if (!session?.user?.id) {
-    return Response.json({ message: 'Não autenticado.' }, { status: 401 })
+    return Response.json({ message: "Não autenticado." }, { status: 401 });
   }
 
-  const body = await request.json()
-  const parsed = reviewInputSchema.safeParse(body)
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ message: "Avaliação inválida." }, { status: 400 });
+  }
+
+  const parsed = reviewInputSchema.safeParse(body);
 
   if (!parsed.success) {
-    return Response.json({ message: 'Avaliação inválida.' }, { status: 400 })
+    return Response.json({ message: "Avaliação inválida." }, { status: 400 });
   }
 
-  const nextReview: Review = {
-    id: getNextReviewId(),
-    productId: product.id,
-    userId: session.user.id,
-    author: session.user.name ?? 'Cliente Lumen',
-    rating: parsed.data.rating,
-    comment: parsed.data.comment,
-    createdAt: new Date().toISOString(),
-  }
+  const review = await prisma.$transaction(async (tx) => {
+    const createdReview = await tx.review.create({
+      data: {
+        productId: product.id,
+        userId: session.user.id,
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+      },
+      include: { user: { select: { name: true } } },
+    });
 
-  const currentReviews = reviewsByProductId.get(product.id) ?? []
-  reviewsByProductId.set(product.id, [nextReview, ...currentReviews])
+    const aggregate = await tx.review.aggregate({
+      where: { productId: product.id },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
 
-  return Response.json(nextReview, { status: 201 })
+    await tx.product.update({
+      where: { id: product.id },
+      data: {
+        rating: aggregate._avg.rating ?? 0,
+        ratingCount: aggregate._count._all,
+      },
+    });
+
+    return createdReview;
+  });
+
+  return Response.json(mapReview(review, product.externalId), { status: 201 });
 }
