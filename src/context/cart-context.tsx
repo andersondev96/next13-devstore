@@ -68,6 +68,7 @@ export interface CartContextType {
   removeItem: (productId: number, size?: string) => void
   applyCoupon: (coupon: AppliedCoupon) => void
   removeCoupon: () => void
+  clearCart: () => void
 }
 
 const CartContext = createContext({} as CartContextType)
@@ -381,6 +382,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCoupon(null)
   }, [])
 
+  const clearCart = useCallback(() => {
+    setItems([])
+    setCoupon(null)
+  }, [])
+
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
   const totalPrice = items.reduce(
     (sum, item) => sum + item.quantity * item.price,
@@ -404,6 +410,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem,
       applyCoupon,
       removeCoupon,
+      clearCart,
     }),
     [
       addOrUpdateItem,
@@ -419,6 +426,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       totalPrice,
       totalWithDiscount,
       updateQuantity,
+      clearCart,
     ],
   )
 

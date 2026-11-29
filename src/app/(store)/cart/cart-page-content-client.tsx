@@ -343,9 +343,12 @@ export function CartPageContent() {
                             </div>
                         </div>
 
-                        <button className="mt-6 w-full rounded-full bg-cyan-500 py-3 text-sm font-semibold uppercase text-slate-950 transition-colors hover:bg-cyan-400">
+                        <Link
+                            href="/checkout"
+                            className="mt-6 block w-full rounded-full bg-cyan-500 py-3 text-center text-sm font-semibold uppercase text-slate-950 transition-colors hover:bg-cyan-400"
+                        >
                             Finalizar compra
-                        </button>
+                        </Link>
                     </div>
                 </aside>
             </div>
