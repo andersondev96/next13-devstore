@@ -353,13 +353,19 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
                       />
                     </div>
                   ))}
-                  <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-3 text-sm text-slate-300">
+                  <label className="sm:col-span-2 inline-flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 text-sm text-slate-300 transition-colors hover:text-white">
                     <input
                       type="checkbox"
                       checked={saveAddress}
                       onChange={(event) => setSaveAddress(event.target.checked)}
-                      className="mt-0.5 accent-cyan-400"
+                      className="peer sr-only"
                     />
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-500 bg-transparent transition-colors peer-checked:border-brand-400 peer-checked:bg-brand-500 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-950"
+                    >
+                      {saveAddress && <Check className="h-3.5 w-3.5 text-white" />}
+                    </span>
                     <span>Salvar este endereço na minha conta para próximas compras.</span>
                   </label>
                 </div>

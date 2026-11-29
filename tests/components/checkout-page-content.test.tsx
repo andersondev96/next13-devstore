@@ -103,37 +103,53 @@ describe('CheckoutPageContent', () => {
   })
 
   it('bloqueia a edição de cidade/estado e substitui rua/bairro ao consultar o CEP', async () => {
-      const user = userEvent.setup()
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          street: 'Rua retornada pela BrasilAPI',
-          neighborhood: 'Bairro retornado',
-          city: 'Cidade retornada',
-          state: 'RJ',
-        }),
-      }))
-
-      render(<CheckoutPageContent addresses={[]} />)
-      await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
-
-      const cityInput = screen.getByPlaceholderText('São Paulo')
-      const stateInput = screen.getByPlaceholderText('SP')
-      expect(cityInput).toHaveAttribute('readonly')
-      expect(stateInput).toHaveAttribute('readonly')
-
-      const streetInput = screen.getByPlaceholderText('Rua das Flores')
-      const neighborhoodInput = screen.getByPlaceholderText('Centro')
-      await user.type(streetInput, 'Rua digitada antes do CEP')
-      await user.type(neighborhoodInput, 'Bairro digitado antes do CEP')
-
-      fireEvent.change(screen.getByLabelText('CEP'), { target: { value: '01001000' } })
-
-      await waitFor(() => {
-        expect(streetInput).toHaveValue('Rua retornada pela BrasilAPI')
-        expect(neighborhoodInput).toHaveValue('Bairro retornado')
-        expect(cityInput).toHaveValue('Cidade retornada')
-        expect(stateInput).toHaveValue('RJ')
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      street: 'Rua retornada pela BrasilAPI',
+      neighborhood: 'Bairro retornado',
+      city: 'Cidade retornada',
+      state: 'RJ',
     })
+    }))
+
+    render(<CheckoutPageContent addresses={[]} />)
+    await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
+
+    const cityInput = screen.getByPlaceholderText('São Paulo')
+    const stateInput = screen.getByPlaceholderText('SP')
+    expect(cityInput).toHaveAttribute('readonly')
+    expect(stateInput).toHaveAttribute('readonly')
+
+    const streetInput = screen.getByPlaceholderText('Rua das Flores')
+    const neighborhoodInput = screen.getByPlaceholderText('Centro')
+    await user.type(streetInput, 'Rua digitada antes do CEP')
+    await user.type(neighborhoodInput, 'Bairro digitado antes do CEP')
+
+    fireEvent.change(screen.getByLabelText('CEP'), { target: { value: '01001000' } })
+
+    await waitFor(() => {
+    expect(streetInput).toHaveValue('Rua retornada pela BrasilAPI')
+    expect(neighborhoodInput).toHaveValue('Bairro retornado')
+    expect(cityInput).toHaveValue('Cidade retornada')
+    expect(stateInput).toHaveValue('RJ')
+    })
+  })
+
+  it('exibe um checkbox interativo para consentir em salvar o endereço', async () => {
+    const user = userEvent.setup()
+
+    render(<CheckoutPageContent addresses={[]} />)
+    await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
+
+    const saveAddressCheckbox = screen.getByRole('checkbox', {
+    name: 'Salvar este endereço na minha conta para próximas compras.',
+    })
+    expect(screen.getByText('Salvar este endereço na minha conta para próximas compras.')).toBeVisible()
+    expect(saveAddressCheckbox).not.toBeChecked()
+
+    await user.click(screen.getByText('Salvar este endereço na minha conta para próximas compras.'))
+    expect(saveAddressCheckbox).toBeChecked()
   })
 })
