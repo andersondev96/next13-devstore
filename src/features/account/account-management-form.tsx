@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, MailCheck, Plus, Trash2 } from 'lucide-react'
 
 import { updateAccountAction, resendVerificationAction } from '@/app/api/account/actions'
 import { type StoredAddress, type StoredUser } from '@/lib/users'
+import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
 
 interface AccountManagementFormProps {
     initialUser: StoredUser
@@ -30,6 +31,7 @@ const emptyAddress = (): StoredAddress => ({
     id: crypto.randomUUID(),
     label: '',
     recipientName: '',
+    neighborhood: '',
     street: '',
     number: '',
     complement: '',
@@ -54,18 +56,13 @@ function isAddressEmpty(address: StoredAddress) {
         address.label,
         address.recipientName,
         address.street,
+        address.neighborhood,
         address.number,
         address.complement,
         address.zipCode,
         address.city,
         address.state,
     ].every((value) => !(value ?? '').trim())
-}
-
-function normalizeZipCode(value: string) {
-    const digits = value.replace(/\D/g, '').slice(0, 8)
-    if (digits.length <= 5) return digits
-    return `${digits.slice(0, 5)}-${digits.slice(5)}`
 }
 
 function validateAddress(address: StoredAddress): string | null {
@@ -132,6 +129,7 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
             email: formState.email,
             addresses: formState.addresses.map((address) => ({
                 ...address,
+                neighborhood: address.neighborhood ?? undefined,
                 complement: address.complement ?? undefined,
             })),
         })
@@ -370,6 +368,29 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
 
                                 {expandedAddressIds.has(address.id) ? (
                                 <div id={`address-fields-${address.id}`} className="mt-4 grid gap-3 md:grid-cols-2">
+                                    <CepAddressField
+                                        value={address.zipCode}
+                                        onChange={(value) => handleAddressChange(index, 'zipCode', value)}
+                                        onAddressFound={(found: CepAddress) => {
+                                            setFormState((current) => ({
+                                                ...current,
+                                                addresses: current.addresses.map((item, addressIndex) =>
+                                                    addressIndex === index
+                                                        ? {
+                                                            ...item,
+                                                            ...(found.street ? { street: found.street } : {}),
+                                                            ...(found.neighborhood ? { neighborhood: found.neighborhood } : {}),
+                                                            ...(found.city ? { city: found.city } : {}),
+                                                            ...(found.state ? { state: found.state } : {}),
+                                                        }
+                                                        : item,
+                                                ),
+                                            }))
+                                        }}
+                                        className="order-first"
+                                        labelClassName="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500"
+                                        inputClassName="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
+                                    />
                                     <div>
                                         <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Apelido</label>
                                         <input
@@ -398,6 +419,15 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                                         />
                                     </div>
                                     <div>
+                                        <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Bairro</label>
+                                        <input
+                                            value={address.neighborhood ?? ''}
+                                            onChange={(event) => handleAddressChange(index, 'neighborhood', event.target.value)}
+                                            className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
+                                            placeholder="Centro"
+                                        />
+                                    </div>
+                                    <div>
                                         <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Número</label>
                                         <input
                                             value={address.number}
@@ -416,20 +446,12 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                                         />
                                     </div>
                                     <div>
-                                        <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">CEP</label>
-                                        <input
-                                            value={address.zipCode}
-                                            onChange={(event) => handleAddressChange(index, 'zipCode', normalizeZipCode(event.target.value))}
-                                            className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
-                                            placeholder="00000-000"
-                                        />
-                                    </div>
-                                    <div>
                                         <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Cidade</label>
                                         <input
                                             value={address.city}
-                                            onChange={(event) => handleAddressChange(index, 'city', event.target.value)}
-                                            className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
+                                            readOnly
+                                            aria-readonly="true"
+                                            className="w-full cursor-not-allowed rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-slate-300"
                                             placeholder="São Paulo"
                                         />
                                     </div>
@@ -437,8 +459,9 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                                         <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-slate-500">Estado</label>
                                         <input
                                             value={address.state}
-                                            onChange={(event) => handleAddressChange(index, 'state', event.target.value)}
-                                            className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-white"
+                                            readOnly
+                                            aria-readonly="true"
+                                            className="w-full cursor-not-allowed rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-slate-300"
                                             placeholder="SP"
                                         />
                                     </div>

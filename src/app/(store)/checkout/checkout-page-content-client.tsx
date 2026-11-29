@@ -10,16 +10,12 @@ import { toast } from 'sonner'
 import { placeOrderAction } from '@/app/api/checkout/actions'
 import { useCart } from '@/context/cart-context'
 import type { StoredAddress } from '@/lib/users'
+import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
 
 const steps = ['Revisão', 'Endereço', 'Pagamento', 'Confirmação']
 
 function formatBRL(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
-function normalizeZipCode(value: string) {
-  const digits = value.replace(/\D/g, '').slice(0, 8)
-  return digits.length <= 5 ? digits : `${digits.slice(0, 5)}-${digits.slice(5)}`
 }
 
 function validateAddress(address: AddressForm) {
@@ -37,6 +33,7 @@ interface AddressForm {
   label: string
   recipientName: string
   street: string
+  neighborhood: string
   number: string
   complement: string
   zipCode: string
@@ -48,6 +45,7 @@ const emptyAddress: AddressForm = {
   label: '',
   recipientName: '',
   street: '',
+  neighborhood: '',
   number: '',
   complement: '',
   zipCode: '',
@@ -69,6 +67,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
     ...emptyAddress,
     recipientName: '',
   })
+  const [saveAddress, setSaveAddress] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('pix')
   const [card, setCard] = useState({ holderName: '', number: '', expiry: '', cvv: '' })
   const [error, setError] = useState<string | null>(null)
@@ -86,6 +85,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
         label: saved.label,
         recipientName: saved.recipientName,
         street: saved.street,
+        neighborhood: saved.neighborhood ?? '',
         number: saved.number,
         complement: saved.complement ?? '',
         zipCode: saved.zipCode,
@@ -165,6 +165,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
     startTransition(async () => {
       const result = await placeOrderAction({
         addressId: addressMode === 'saved' ? addressId : undefined,
+        saveAddress: addressMode === 'new' ? saveAddress : false,
         address: resolvedAddress,
         paymentMethod,
         card: paymentMethod === 'card' ? card : undefined,
@@ -299,7 +300,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
                         <div>
                           <p className="font-medium text-white">{saved.label}{saved.isDefault && <span className="ml-2 text-xs text-brand-300">Padrão</span>}</p>
                           <p className="mt-1 text-sm text-slate-300">{saved.recipientName}</p>
-                          <p className="text-sm text-slate-400">{saved.street}, {saved.number}{saved.complement ? ` - ${saved.complement}` : ''}</p>
+                          <p className="text-sm text-slate-400">{saved.street}{saved.neighborhood ? `, ${saved.neighborhood}` : ''}, {saved.number}{saved.complement ? ` - ${saved.complement}` : ''}</p>
                           <p className="text-sm text-slate-400">{saved.city} - {saved.state}, {saved.zipCode}</p>
                         </div>
                       </div>
@@ -308,30 +309,59 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
                 </div>
               ) : (
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <CepAddressField
+                    value={address.zipCode}
+                    onChange={(value) => setAddress((current) => ({ ...current, zipCode: value }))}
+                    onAddressFound={(found: CepAddress) => setAddress((current) => ({
+                      ...current,
+                      ...(found.street ? { street: found.street } : {}),
+                      ...(found.neighborhood ? { neighborhood: found.neighborhood } : {}),
+                      ...(found.city ? { city: found.city } : {}),
+                      ...(found.state ? { state: found.state } : {}),
+                    }))}
+                    className="order-first sm:col-span-2"
+                    labelClassName="mb-1 block text-xs font-medium text-slate-400"
+                    inputClassName="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400"
+                  />
                   {([
                     ['label', 'Nome do endereço', 'Casa'],
                     ['recipientName', 'Destinatário', 'Nome completo'],
                     ['street', 'Rua', 'Rua das Flores'],
+                    ['neighborhood', 'Bairro', 'Centro'],
                     ['number', 'Número', '120'],
                     ['complement', 'Complemento (opcional)', 'Apto 42'],
-                    ['zipCode', 'CEP', '00000-000'],
                     ['city', 'Cidade', 'São Paulo'],
                     ['state', 'Estado', 'SP'],
                   ] as const).map(([field, label, placeholder]) => (
                     <div key={field} className={field === 'complement' ? 'sm:col-span-2' : ''}>
                       <label className="mb-1 block text-xs font-medium text-slate-400">{label}</label>
                       <input
-                        value={address[field]}
+                        value={address[field] ?? ''}
+                        readOnly={field === 'city' || field === 'state'}
+                        aria-readonly={field === 'city' || field === 'state'}
                         onChange={(event) => setAddress((current) => ({
                           ...current,
-                          [field]: field === 'zipCode' ? normalizeZipCode(event.target.value) : event.target.value,
+                          [field]: event.target.value,
                         }))}
                         placeholder={placeholder}
-                        maxLength={field === 'zipCode' ? 9 : 100}
-                        className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400"
+                        maxLength={100}
+                        className={`w-full rounded-xl border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand-400 ${
+                          field === 'city' || field === 'state'
+                            ? 'cursor-not-allowed bg-slate-900/70 text-slate-300'
+                            : 'bg-slate-950/50 text-white'
+                        }`}
                       />
                     </div>
                   ))}
+                  <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-3 text-sm text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={saveAddress}
+                      onChange={(event) => setSaveAddress(event.target.checked)}
+                      className="mt-0.5 accent-cyan-400"
+                    />
+                    <span>Salvar este endereço na minha conta para próximas compras.</span>
+                  </label>
                 </div>
               )}
               {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
@@ -393,7 +423,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
                   {selectedAddress() && (
                     <p className="mt-2 text-sm leading-6 text-slate-400">
                       {selectedAddress()?.recipientName}<br />
-                      {selectedAddress()?.street}, {selectedAddress()?.number}<br />
+                      {selectedAddress()?.street}{selectedAddress()?.neighborhood ? `, ${selectedAddress()?.neighborhood}` : ''}, {selectedAddress()?.number}<br />
                       {selectedAddress()?.city} - {selectedAddress()?.state}, {selectedAddress()?.zipCode}
                     </p>
                   )}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('CheckoutPageContent', () => {
@@ -98,6 +99,41 @@ describe('CheckoutPageContent', () => {
     await waitFor(() => {
       expect(placeOrderActionMock).toHaveBeenCalled()
       expect(screen.getByText('Obrigado pela sua compra!')).toBeInTheDocument()
+    })
+  })
+
+  it('bloqueia a edição de cidade/estado e substitui rua/bairro ao consultar o CEP', async () => {
+      const user = userEvent.setup()
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          street: 'Rua retornada pela BrasilAPI',
+          neighborhood: 'Bairro retornado',
+          city: 'Cidade retornada',
+          state: 'RJ',
+        }),
+      }))
+
+      render(<CheckoutPageContent addresses={[]} />)
+      await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
+
+      const cityInput = screen.getByPlaceholderText('São Paulo')
+      const stateInput = screen.getByPlaceholderText('SP')
+      expect(cityInput).toHaveAttribute('readonly')
+      expect(stateInput).toHaveAttribute('readonly')
+
+      const streetInput = screen.getByPlaceholderText('Rua das Flores')
+      const neighborhoodInput = screen.getByPlaceholderText('Centro')
+      await user.type(streetInput, 'Rua digitada antes do CEP')
+      await user.type(neighborhoodInput, 'Bairro digitado antes do CEP')
+
+      fireEvent.change(screen.getByLabelText('CEP'), { target: { value: '01001000' } })
+
+      await waitFor(() => {
+        expect(streetInput).toHaveValue('Rua retornada pela BrasilAPI')
+        expect(neighborhoodInput).toHaveValue('Bairro retornado')
+        expect(cityInput).toHaveValue('Cidade retornada')
+        expect(stateInput).toHaveValue('RJ')
     })
   })
 })

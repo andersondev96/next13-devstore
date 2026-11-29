@@ -7,11 +7,14 @@ import { findUserById } from "@/lib/users";
 import { saveServerCart } from "@/lib/cart-store";
 import data from "../products/data.json";
 import { validateCoupon } from "@/lib/coupons";
+import { createStoredOrder } from "@/lib/order-store";
+import { prisma } from "@/lib/prisma";
 
 const addressSchema = z.object({
   label: z.string().trim().min(1),
   recipientName: z.string().trim().min(1),
   street: z.string().trim().min(1),
+  neighborhood: z.string().trim().optional(),
   number: z.string().trim().min(1),
   complement: z.string().trim().optional(),
   zipCode: z.string().trim().regex(/^\d{5}-?\d{3}$/),
@@ -21,6 +24,7 @@ const addressSchema = z.object({
 
 const checkoutSchema = z.object({
   addressId: z.string().optional(),
+  saveAddress: z.boolean().optional().default(false),
   address: addressSchema,
   paymentMethod: z.enum(["card", "pix"]),
   card: z
@@ -83,6 +87,9 @@ export async function placeOrderAction(input: z.infer<typeof checkoutSchema>): P
     if (sum % 10 !== 0) {
       return { success: false, message: "Informe um número de cartão válido." };
     }
+    if (digits.endsWith("0000")) {
+      return { success: false, message: "Pagamento recusado pela operadora do cartão. Tente outro cartão ou PIX." };
+    }
 
     const [monthText, yearText] = parsed.data.card.expiry.split("/");
     const month = Number(monthText);
@@ -140,6 +147,76 @@ export async function placeOrderAction(input: z.infer<typeof checkoutSchema>): P
 
   const total = Math.max(subtotal - discount, 0);
   const orderId = `LM-${crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+
+  const addressText = [
+    `${parsed.data.address.street}${parsed.data.address.neighborhood ? `, ${parsed.data.address.neighborhood}` : ""}, ${parsed.data.address.number}${parsed.data.address.complement ? ` - ${parsed.data.address.complement}` : ""}`,
+    `${parsed.data.address.city} - ${parsed.data.address.state}`,
+    parsed.data.address.zipCode,
+  ].join(", ");
+
+  const cardLastFour = parsed.data.card?.number.replace(/\D/g, "").slice(-4);
+  const paymentMethod = parsed.data.paymentMethod === "pix" ? "PIX" : "Cartão de crédito";
+  const paymentDetails = parsed.data.paymentMethod === "pix" ? "Pagamento instantâneo" : `•••• ${cardLastFour}`;
+  const paymentText = `${paymentMethod} — ${paymentDetails}`;
+
+  if (parsed.data.saveAddress && !parsed.data.addressId) {
+    try {
+      await prisma.$transaction(async (tx: any) => {
+        const existingAddresses = await tx.address.count({ where: { userId: session.user.id } });
+        await tx.address.updateMany({
+          where: { userId: session.user.id },
+          data: { isDefault: false },
+        });
+        await tx.address.create({
+          data: {
+            userId: session.user.id,
+            label: parsed.data.address.label,
+            receiptName: parsed.data.address.recipientName,
+            street: parsed.data.address.street,
+            neighborhood: parsed.data.address.neighborhood || null,
+            number: parsed.data.address.number,
+            complement: parsed.data.address.complement || null,
+            zipCode: parsed.data.address.zipCode,
+            city: parsed.data.address.city,
+            state: parsed.data.address.state,
+            country: "BR",
+            isDefault: true,
+          },
+        });
+        if (existingAddresses > 0) {
+          await tx.address.updateMany({
+            where: { userId: session.user.id, isDefault: true },
+            data: { isDefault: true },
+          });
+        }
+      });
+    } catch (error) {
+      console.error("Não foi possível salvar o endereço autorizado pelo usuário.", error);
+      return { success: false, message: "Não foi possível salvar o endereço. Tente novamente." };
+    }
+  }
+
+  try {
+    await createStoredOrder({
+      userId: session.user.id,
+      publicId: orderId,
+      address: `${parsed.data.address.recipientName} — ${addressText}`,
+      paymentMethod,
+      paymentDetails,
+      payment: paymentText,
+      items: parsed.data.items,
+      subtotal,
+      discount,
+      shipping: 0,
+      total,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PRODUCT_NOT_FOUND") {
+      return { success: false, message: "Um produto do pedido não está disponível no catálogo." };
+    }
+    console.error("Não foi possível persistir o pedido.", error);
+    throw error;
+  }
 
   saveServerCart(session.user.id, { items: [], coupon: null });
 

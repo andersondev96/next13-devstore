@@ -1,0 +1,218 @@
+import "server-only";
+import data from "@/app/api/products/data.json";
+import { prisma } from "@/lib/prisma";
+
+export type StoredOrderStatus =
+  | "Processando"
+  | "Enviado"
+  | "Entregue"
+  | "Cancelado";
+
+export interface StoredOrderItem {
+  name: string;
+  image: string;
+  slug: string;
+  quantity: number;
+  price: number;
+  size?: string;
+}
+
+export interface StoredOrder {
+  id: string;
+  date: string;
+  status: StoredOrderStatus;
+  items: StoredOrderItem[];
+  total: number;
+  address: string;
+  payment: string;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+}
+
+interface CreateOrderInput {
+  userId: string;
+  publicId: string;
+  address: string;
+  paymentMethod: "PIX" | "Cartão de crédito";
+  paymentDetails: string;
+  payment: string;
+  items: {
+    productId: number;
+    quantity: number;
+    size?: string;
+  }[];
+  subtotal: number;
+  discount: number;
+  shipping?: number;
+  total: number;
+}
+
+const memoryOrders = new Map<string, StoredOrder[]>();
+const IS_TEST = process.env.NODE_ENV === "test";
+
+export async function createStoredOrder(input: CreateOrderInput): Promise<StoredOrder> {
+  if (IS_TEST) {
+    const items = input.items.map((item) => {
+      const product = data.products.find((candidate) => candidate.id === item.productId);
+      return {
+        name: product?.title ?? "Produto",
+        image: product?.image ?? "/lumen-mark.svg",
+        slug: product?.slug ?? "",
+        quantity: item.quantity,
+        price: product?.price ?? 0,
+        size: item.size,
+      };
+    });
+    const order: StoredOrder = {
+      id: input.publicId,
+      date: new Date().toISOString(),
+      status: "Processando",
+      items,
+      total: input.total,
+      address: input.address,
+      payment: input.payment,
+      subtotal: input.subtotal,
+      discount: input.discount,
+      shipping: input.shipping ?? 0,
+    };
+    memoryOrders.set(input.userId, [order, ...(memoryOrders.get(input.userId) ?? [])]);
+    return order;
+  }
+
+  await prisma.$transaction(async (tx: any) => {
+    const order = await tx.order.create({
+      data: {
+        publicId: input.publicId,
+        userId: input.userId,
+        total: input.total,
+        subtotal: input.subtotal,
+        discount: input.discount,
+        shipping: input.shipping ?? 0,
+        address: input.address,
+        paymentMethod: input.paymentMethod,
+        paymentDetails: input.paymentDetails,
+        status: "PAID",
+      },
+    });
+
+    for (const item of input.items) {
+      const product = await tx.product.findUnique({
+        where: { externalId: item.productId },
+        include: { variants: true },
+      });
+      if (!product) throw new Error("PRODUCT_NOT_FOUND");
+
+      let variant =
+        product.variants.find((candidate: any) =>
+          item.size ? candidate.size === item.size : candidate.size === null,
+        ) ?? product.variants[0];
+
+      if (!variant) {
+        variant = await tx.productVariant.create({
+          data: {
+            productId: product.id,
+            size: item.size ? item.size : null,
+            stock: 0,
+          },
+        });
+      }
+
+      const legacyProduct = data.products.find((candidate) => candidate.id === item.productId);
+      await tx.orderItem.create({
+        data: {
+          orderId: order.id,
+          productVariantId: variant.id,
+          quantity: item.quantity,
+          priceAtPurchase: legacyProduct?.price ?? input.total,
+        },
+      });
+    }
+  });
+
+  return {
+    id: input.publicId,
+    date: new Date().toISOString(),
+    status: "Processando",
+    items: input.items.map((item) => {
+      const product = data.products.find((candidate) => candidate.id === item.productId);
+      return {
+        name: product?.title ?? "Produto",
+        image: product?.image ?? "/lumen-mark.svg",
+        slug: product?.slug ?? "",
+        quantity: item.quantity,
+        price: product?.price ?? 0,
+        size: item.size,
+      };
+    }),
+    total: input.total,
+    address: input.address,
+    payment: input.payment,
+    subtotal: input.subtotal,
+    discount: input.discount,
+    shipping: input.shipping ?? 0,
+  };
+}
+
+export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
+  if (IS_TEST) {
+    return (memoryOrders.get(userId) ?? []).map((order) => ({
+      ...order,
+      items: order.items.map((item) => ({ ...item })),
+    }));
+  }
+
+  const orders = await prisma.order.findMany({
+    where: { userId },
+    include: {
+      orderItems: {
+        include: {
+          productVariant: {
+            include: {
+              product: { include: { images: { orderBy: { position: "asc" } } } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return (orders as any[]).map((order) => {
+    const statusMap: Record<string, StoredOrderStatus> = {
+      PENDING: "Processando",
+      PAID: "Processando",
+      SHIPPED: "Enviado",
+      DELIVERED: "Entregue",
+      CANCELED: "Cancelado",
+    };
+
+    return {
+      id: order.publicId,
+      date: order.createdAt.toISOString(),
+      status: statusMap[order.status] ?? "Processando",
+      items: order.orderItems.map((item: any) => {
+        const product = item.productVariant.product;
+        return {
+          name: product.title,
+          image: product.images[0]?.url ?? "/lumen-mark.svg",
+          slug: product.slug,
+          quantity: item.quantity,
+          price: Number(item.priceAtPurchase),
+          size: item.productVariant.size ?? undefined,
+        };
+      }),
+      total: Number(order.total),
+      address: order.address,
+      payment: `${order.paymentMethod}${order.paymentDetails ? ` — ${order.paymentDetails}` : ""}`,
+      subtotal: Number(order.subtotal),
+      discount: Number(order.discount),
+      shipping: Number(order.shipping),
+    };
+  });
+}
+
+export async function getOrdersByUserId(userId: string): Promise<StoredOrder[]> {
+  if (!userId) return [];
+  return getStoredOrders(userId);
+}

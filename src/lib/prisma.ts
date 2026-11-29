@@ -2,6 +2,7 @@ import { PrismaClient } from "../../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 let _prisma: PrismaClient | any;
+const PRISMA_SCHEMA_VERSION = "20261129-persisted-orders-neighborhood";
 
 // Os testes unitários não precisam iniciar uma conexão com o PostgreSQL. Fora
 // deles, a aplicação deve sempre usar o banco configurado; um mock em
@@ -37,6 +38,7 @@ if (process.env.NODE_ENV === "test") {
 } else {
   const globalForPrisma = globalThis as unknown as {
     prisma: PrismaClient | undefined;
+    prismaSchemaVersion: string | undefined;
   };
 
   const databaseUrl = process.env.DATABASE_URL;
@@ -49,11 +51,12 @@ if (process.env.NODE_ENV === "test") {
 
   const adapter = new PrismaPg({ connectionString: databaseUrl });
 
-  _prisma =
-    globalForPrisma.prisma ??
-    new PrismaClient({
-      adapter,
-    });
+  if (globalForPrisma.prismaSchemaVersion !== PRISMA_SCHEMA_VERSION) {
+    globalForPrisma.prisma = new PrismaClient({ adapter });
+    globalForPrisma.prismaSchemaVersion = PRISMA_SCHEMA_VERSION;
+  }
+
+  _prisma = globalForPrisma.prisma;
 
   if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = _prisma;
 }

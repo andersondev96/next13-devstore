@@ -199,21 +199,21 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                 <ul className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/10 bg-slate-950/40">
                   {order.items.map((item) => (
                     <li
-                      key={`${order.id}-${item.product.name}`}
+                      key={`${order.id}-${item.name}-${item.size ?? ''}`}
                       className="px-5 py-4"
                     >
                       <Link
-                        href={`/product/${item.product.slug}`}
+                        href={item.slug ? `/product/${item.slug}` : '/'}
                         className="group flex items-start justify-between gap-4 rounded-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-400"
                       >
                         <div className="flex items-start gap-4">
-                          {item.product.image ? (
+                          {item.image ? (
                             <Image
-                              src={item.product.image}
+                              src={item.image}
                               width={64}
                               height={64}
                               className="h-16 w-16 rounded-lg object-cover"
-                              alt={item.product.name}
+                              alt={item.name}
                             />
                           ) : (
                             <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-800">
@@ -233,15 +233,15 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                           )}
                           <div>
                             <p className="font-medium text-slate-100 transition-colors group-hover:text-brand-200">
-                              {item.product.name}
+                              {item.name}
                             </p>
                             <p className="mt-1 text-sm text-slate-400">
-                              Quantidade: {item.quantity}
+                              Quantidade: {item.quantity}{item.size ? ` · Tamanho: ${item.size}` : ''}
                             </p>
                           </div>
                         </div>
                         <p className="text-right font-semibold text-white">
-                          {currencyFormatter.format(item.price)}
+                          {currencyFormatter.format(item.price * item.quantity)}
                         </p>
                       </Link>
                     </li>

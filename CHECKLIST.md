@@ -13,8 +13,8 @@ Esta é a checklist de implementação baseada no backlog de histórias de usuá
 ## Sprint 2 — Conta e Checkout
 
 - [x] **US 5.1:** Criar conta e fazer login
-- [ ] **US 5.2:** Ver histórico de pedidos
-- [ ] **US 7.1:** Finalizar compra (checkout)
+- [x] **US 5.2:** Ver histórico de pedidos
+- [x] **US 7.1:** Finalizar compra (checkout)
 - [ ] **US 7.2:** Pagar com cartão via Stripe (modo teste)
 - [ ] **US 7.3:** Receber confirmação do pedido
 

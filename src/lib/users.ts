@@ -11,6 +11,7 @@ export type StoredAddress = {
   recipientName: string;
   receiptName?: string;
   street: string;
+  neighborhood?: string | null;
   number: string;
   complement: string | null;
   zipCode: string;
@@ -159,6 +160,7 @@ async function replaceAddresses(
     const prismaData = {
       ...data,
       receiptName: receiptName ?? recipientName ?? "",
+      neighborhood: data.neighborhood || null,
       complement: data.complement ?? null,
       country: (data.country as string) ?? "BR",
     };

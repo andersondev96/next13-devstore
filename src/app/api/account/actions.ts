@@ -23,6 +23,7 @@ const addressSchema = z.object({
   label: z.string().trim().min(1, "Dê um nome para o endereço."),
   recipientName: z.string().trim().min(1, "Informe o nome do destinatário."),
   street: z.string().trim().min(1, "Informe a rua."),
+  neighborhood: z.string().trim().optional(),
   number: z.string().trim().min(1, "Informe o número."),
   complement: z.string().trim().optional(),
   zipCode: z
@@ -107,6 +108,7 @@ export async function updateAccountAction(
         label: address.label,
         recipientName: address.recipientName,
         street: address.street,
+        neighborhood: address.neighborhood ?? "",
         number: address.number,
         complement: address.complement ?? "",
         zipCode: address.zipCode,

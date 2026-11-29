@@ -8,5 +8,5 @@ export { default } from "next-auth/middleware";
 //
 // Adicione aqui outras rotas que exigem usuário autenticado.
 export const config = {
-  matcher: ["/checkout/:path*"],
+  matcher: ["/checkout/:path*", "/orders/:path*"],
 };
