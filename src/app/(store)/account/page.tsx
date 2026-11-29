@@ -8,6 +8,7 @@ import { findUserById, toPublicStoredUser } from '@/lib/users'
 import { Metadata } from 'next'
 import { getServerSession } from 'next-auth/next'
 import Image from 'next/image'
+import Link from 'next/link'
 import { AccountPageContent } from './account-page-content'
 
 export const metadata: Metadata = {
@@ -199,45 +200,50 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                   {order.items.map((item) => (
                     <li
                       key={`${order.id}-${item.product.name}`}
-                      className="flex items-center justify-between gap-4 px-5 py-4"
+                      className="px-5 py-4"
                     >
-                      <div className="flex items-start gap-4">
-                        {item.product.image ? (
-                          <Image
-                            src={item.product.image}
-                            width={64}
-                            height={64}
-                            className="h-16 w-16 rounded-lg object-cover"
-                            alt={item.product.name}
-                          />
-                        ) : (
-                          <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-800">
-                            <svg
-                              className="h-5 w-5 text-slate-600"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              viewBox="0 0 24 24"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                            </svg>
+                      <Link
+                        href={`/product/${item.product.slug}`}
+                        className="group flex items-start justify-between gap-4 rounded-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-400"
+                      >
+                        <div className="flex items-start gap-4">
+                          {item.product.image ? (
+                            <Image
+                              src={item.product.image}
+                              width={64}
+                              height={64}
+                              className="h-16 w-16 rounded-lg object-cover"
+                              alt={item.product.name}
+                            />
+                          ) : (
+                            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-800">
+                              <svg
+                                className="h-5 w-5 text-slate-600"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                viewBox="0 0 24 24"
+                                xmlns="http://www.w3.org/2000/svg"
+                              >
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                              </svg>
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-medium text-slate-100 transition-colors group-hover:text-brand-200">
+                              {item.product.name}
+                            </p>
+                            <p className="mt-1 text-sm text-slate-400">
+                              Quantidade: {item.quantity}
+                            </p>
                           </div>
-                        )}
-                        <div>
-                          <p className="font-medium text-slate-100">
-                            {item.product.name}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-400">
-                            Quantidade: {item.quantity}
-                          </p>
                         </div>
-                      </div>
-                      <p className="text-right font-semibold text-white">
-                        {currencyFormatter.format(item.price)}
-                      </p>
+                        <p className="text-right font-semibold text-white">
+                          {currencyFormatter.format(item.price)}
+                        </p>
+                      </Link>
                     </li>
                   ))}
                 </ul>

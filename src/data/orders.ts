@@ -4,6 +4,7 @@ export interface OrderItem {
   product: {
     name: string;
     image: string;
+    slug: string;
   };
 }
 
@@ -26,16 +27,18 @@ const demoOrders: Order[] = [
         price: 499,
         quantity: 1,
         product: {
-          name: "Jaqueta Lumen Shell",
-          image: "/moletom-java.png",
+          name: "Moletom While Alive",
+          image: "/moletom_lumen_while_alive.png",
+          slug: "while-alive",
         },
       },
       {
         price: 125,
         quantity: 2,
         product: {
-          name: "Camiseta Essential",
-          image: "/camiseta-dowhile-2022.png",
+          name: "Camiseta Build the Future",
+          image: "/camiseta_lumen_build_the_future.png",
+          slug: "camiseta-build-the-future",
         },
       },
     ],
@@ -50,8 +53,9 @@ const demoOrders: Order[] = [
         price: 319,
         quantity: 1,
         product: {
-          name: "Moletom Aurora",
-          image: "/moletom-ai-side.png",
+          name: "Think • Build • Deploy",
+          image: "/think_build_deploy.png",
+          slug: "think-build-deploy",
         },
       },
     ],
@@ -66,16 +70,18 @@ const demoOrders: Order[] = [
         price: 289,
         quantity: 1,
         product: {
-          name: "Calca Cargo Flux",
-          image: "/moletom-never-stop-learning.png",
+          name: "Camiseta Night Mode",
+          image: "/camiseta_lumen_night_mode.png",
+          slug: "camiseta-night-mode",
         },
       },
       {
         price: 169,
         quantity: 1,
         product: {
-          name: "Bone Minimal",
-          image: "/moletom-ia-p-devs.png",
+          name: "Boné Trucker",
+          image: "/bone-trucker.png",
+          slug: "bone-trucker",
         },
       },
     ],
