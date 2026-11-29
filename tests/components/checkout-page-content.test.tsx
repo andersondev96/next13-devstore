@@ -152,4 +152,47 @@ describe('CheckoutPageContent', () => {
     await user.click(screen.getByText('Salvar este endereço na minha conta para próximas compras.'))
     expect(saveAddressCheckbox).toBeChecked()
   })
+
+  it('aplica máscaras e valida número, validade e CVV antes de avançar', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <CheckoutPageContent
+        addresses={[{
+          id: 'address-1',
+          label: 'Casa',
+          recipientName: 'Cliente Teste',
+          street: 'Rua das Flores',
+          number: '123',
+          complement: '',
+          zipCode: '01000-000',
+          city: 'São Paulo',
+          state: 'SP',
+          isDefault: true,
+        }]}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
+    await user.click(screen.getByRole('button', { name: 'Continuar para pagamento' }))
+    await user.click(screen.getByRole('button', { name: /Cartão de crédito/ }))
+
+    const numberInput = screen.getByLabelText('Número do cartão')
+    const expiryInput = screen.getByLabelText('Validade')
+    const cvvInput = screen.getByLabelText('CVV')
+    await user.type(numberInput, '4111111111111112')
+    await user.type(expiryInput, '1329')
+    await user.type(cvvInput, '12a')
+
+    expect(numberInput).toHaveValue('4111 1111 1111 1112')
+    expect(expiryInput).toHaveValue('13/29')
+    expect(cvvInput).toHaveValue('12')
+
+    await user.click(screen.getByRole('button', { name: 'Revisar pedido' }))
+
+    expect(screen.getByText('Informe um número de cartão válido.')).toBeVisible()
+    expect(screen.getByText('Informe a validade no formato MM/AA.')).toBeVisible()
+    expect(screen.getByText('Informe um CVV válido.')).toBeVisible()
+    expect(screen.getByText('Informe o nome impresso no cartão.')).toBeVisible()
+  })
 })

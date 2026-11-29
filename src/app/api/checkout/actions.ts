@@ -162,18 +162,16 @@ export async function placeOrderAction(input: z.infer<typeof checkoutSchema>): P
   if (parsed.data.saveAddress && !parsed.data.addressId) {
     try {
       await prisma.$transaction(async (tx: any) => {
-        const existingAddresses = await tx.address.count({ where: { userId: session.user.id } });
         await tx.address.updateMany({
           where: { userId: session.user.id },
           data: { isDefault: false },
         });
-        await tx.address.create({
+        const savedAddress = await tx.address.create({
           data: {
             userId: session.user.id,
             label: parsed.data.address.label,
             receiptName: parsed.data.address.recipientName,
             street: parsed.data.address.street,
-            neighborhood: parsed.data.address.neighborhood || null,
             number: parsed.data.address.number,
             complement: parsed.data.address.complement || null,
             zipCode: parsed.data.address.zipCode,
@@ -183,12 +181,12 @@ export async function placeOrderAction(input: z.infer<typeof checkoutSchema>): P
             isDefault: true,
           },
         });
-        if (existingAddresses > 0) {
-          await tx.address.updateMany({
-            where: { userId: session.user.id, isDefault: true },
-            data: { isDefault: true },
-          });
-        }
+
+        await tx.$executeRaw`
+          UPDATE "Address"
+          SET "neighborhood" = ${parsed.data.address.neighborhood || null}
+          WHERE "id" = ${savedAddress.id} AND "userId" = ${session.user.id}
+        `;
       });
     } catch (error) {
       console.error("Não foi possível salvar o endereço autorizado pelo usuário.", error);

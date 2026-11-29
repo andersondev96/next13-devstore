@@ -18,6 +18,16 @@ function formatBRL(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
+function formatCardNumber(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 19)
+  return digits.match(/.{1,4}/g)?.join(' ') ?? ''
+}
+
+function formatCardExpiry(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 4)
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
+}
+
 function validateAddress(address: AddressForm) {
   if (!address.label.trim()) return 'Dê um nome para o endereço.'
   if (!address.recipientName.trim()) return 'Informe o nome do destinatário.'
@@ -70,12 +80,24 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
   const [saveAddress, setSaveAddress] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('pix')
   const [card, setCard] = useState({ holderName: '', number: '', expiry: '', cvv: '' })
+  const [paymentErrors, setPaymentErrors] = useState<{
+    holderName?: string
+    number?: string
+    expiry?: string
+    cvv?: string
+  }>({})
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [orderId, setOrderId] = useState<string | null>(null)
 
   const shipping = 0
   const grandTotal = totalWithDiscount + shipping
+
+  function updateCardField(field: keyof typeof card, value: string) {
+    setCard((current) => ({ ...current, [field]: value }))
+    setPaymentErrors((current) => ({ ...current, [field]: undefined }))
+    setError(null)
+  }
 
   function selectedAddress(): AddressForm | null {
     if (addressMode === 'saved') {
@@ -123,6 +145,7 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
   function advanceFromPayment() {
     if (paymentMethod === 'card') {
       const number = card.number.replace(/\D/g, '')
+      const nextErrors: typeof paymentErrors = {}
       let sum = 0
       let double = false
       for (let index = number.length - 1; index >= 0; index -= 1) {
@@ -134,22 +157,37 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
         sum += digit
         double = !double
       }
-      if (!card.holderName.trim()) return setError('Informe o nome impresso no cartão.')
+      if (!card.holderName.trim()) {
+        nextErrors.holderName = 'Informe o nome impresso no cartão.'
+      }
+
       if (number.length < 13 || number.length > 19 || sum % 10 !== 0) {
-        return setError('Informe um número de cartão válido.')
+        nextErrors.number = 'Informe um número de cartão válido.'
       }
+
       if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(card.expiry)) {
-        return setError('Informe a validade no formato MM/AA.')
+        nextErrors.expiry = 'Informe a validade no formato MM/AA.'
+      } else {
+        const [monthText, yearText] = card.expiry.split('/')
+        const month = Number(monthText)
+        const year = 2000 + Number(yearText)
+        const now = new Date()
+        if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) {
+          nextErrors.expiry = 'A validade do cartão já expirou.'
+        }
       }
-      const [monthText, yearText] = card.expiry.split('/')
-      const month = Number(monthText)
-      const year = 2000 + Number(yearText)
-      const now = new Date()
-      if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) {
-        return setError('A validade do cartão já expirou.')
+
+      if (!/^\d{3,4}$/.test(card.cvv)) {
+        nextErrors.cvv = 'Informe um CVV válido.'
       }
-      if (!/^\d{3,4}$/.test(card.cvv)) return setError('Informe um CVV válido.')
+
+      setPaymentErrors(nextErrors)
+      if (Object.keys(nextErrors).length > 0) {
+        setError('Revise os dados do cartão para continuar.')
+        return
+      }
     }
+    setPaymentErrors({})
     setError(null)
     setStep(3)
   }
@@ -382,11 +420,11 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
             <div>
               <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><CreditCard className="h-5 w-5 text-brand-300" />Forma de pagamento</h2>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => { setPaymentMethod('pix'); setError(null) }} className={`rounded-2xl border p-4 text-left ${paymentMethod === 'pix' ? 'border-brand-400 bg-brand-500/10' : 'border-white/10'}`}>
+                <button type="button" onClick={() => { setPaymentMethod('pix'); setError(null); setPaymentErrors({}) }} className={`rounded-2xl border p-4 text-left ${paymentMethod === 'pix' ? 'border-brand-400 bg-brand-500/10' : 'border-white/10'}`}>
                   <p className="font-semibold text-white">PIX</p>
                   <p className="mt-1 text-sm text-slate-400">Pagamento instantâneo</p>
                 </button>
-                <button type="button" onClick={() => { setPaymentMethod('card'); setError(null) }} className={`rounded-2xl border p-4 text-left ${paymentMethod === 'card' ? 'border-brand-400 bg-brand-500/10' : 'border-white/10'}`}>
+                <button type="button" onClick={() => { setPaymentMethod('card'); setError(null); setPaymentErrors({}) }} className={`rounded-2xl border p-4 text-left ${paymentMethod === 'card' ? 'border-brand-400 bg-brand-500/10' : 'border-white/10'}`}>
                   <p className="font-semibold text-white">Cartão de crédito</p>
                   <p className="mt-1 text-sm text-slate-400">Pagamento seguro com cartão</p>
                 </button>
@@ -395,20 +433,66 @@ export function CheckoutPageContent({ addresses }: { addresses: StoredAddress[] 
               {paymentMethod === 'card' && (
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs text-slate-400">Nome impresso no cartão</label>
-                    <input value={card.holderName} onChange={(event) => setCard((current) => ({ ...current, holderName: event.target.value }))} className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400" />
+                    <label htmlFor="card-holder-name" className="mb-1 block text-xs text-slate-400">Nome impresso no cartão</label>
+                    <input
+                      id="card-holder-name"
+                      autoComplete="cc-name"
+                      value={card.holderName}
+                      onChange={(event) => updateCardField('holderName', event.target.value)}
+                      aria-invalid={Boolean(paymentErrors.holderName)}
+                      aria-describedby={paymentErrors.holderName ? 'card-holder-name-error' : undefined}
+                      className={`w-full rounded-xl border bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400 ${paymentErrors.holderName ? 'border-red-400' : 'border-white/10'}`}
+                    />
+                    {paymentErrors.holderName && <p id="card-holder-name-error" className="mt-1 text-xs text-red-400">{paymentErrors.holderName}</p>}
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs text-slate-400">Número do cartão</label>
-                    <input inputMode="numeric" value={card.number} onChange={(event) => setCard((current) => ({ ...current, number: event.target.value.replace(/[^\d ]/g, '').slice(0, 23) }))} placeholder="0000 0000 0000 0000" className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400" />
+                    <label htmlFor="card-number" className="mb-1 block text-xs text-slate-400">Número do cartão</label>
+                    <input
+                      id="card-number"
+                      autoComplete="cc-number"
+                      inputMode="numeric"
+                      value={card.number}
+                      onChange={(event) => updateCardField('number', formatCardNumber(event.target.value))}
+                      placeholder="0000 0000 0000 0000"
+                      maxLength={23}
+                      aria-invalid={Boolean(paymentErrors.number)}
+                      aria-describedby={paymentErrors.number ? 'card-number-error' : undefined}
+                      className={`w-full rounded-xl border bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400 ${paymentErrors.number ? 'border-red-400' : 'border-white/10'}`}
+                    />
+                    {paymentErrors.number && <p id="card-number-error" className="mt-1 text-xs text-red-400">{paymentErrors.number}</p>}
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">Validade</label>
-                    <input value={card.expiry} onChange={(event) => setCard((current) => ({ ...current, expiry: event.target.value.slice(0, 5) }))} placeholder="MM/AA" className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400" />
+                    <label htmlFor="card-expiry" className="mb-1 block text-xs text-slate-400">Validade</label>
+                    <input
+                      id="card-expiry"
+                      autoComplete="cc-exp"
+                      inputMode="numeric"
+                      value={card.expiry}
+                      onChange={(event) => updateCardField('expiry', formatCardExpiry(event.target.value))}
+                      placeholder="MM/AA"
+                      maxLength={5}
+                      aria-invalid={Boolean(paymentErrors.expiry)}
+                      aria-describedby={paymentErrors.expiry ? 'card-expiry-error' : undefined}
+                      className={`w-full rounded-xl border bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400 ${paymentErrors.expiry ? 'border-red-400' : 'border-white/10'}`}
+                    />
+                    {paymentErrors.expiry && <p id="card-expiry-error" className="mt-1 text-xs text-red-400">{paymentErrors.expiry}</p>}
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">CVV</label>
-                    <input inputMode="numeric" type="password" value={card.cvv} onChange={(event) => setCard((current) => ({ ...current, cvv: event.target.value.replace(/\D/g, '').slice(0, 4) }))} placeholder="123" className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400" />
+                    <label htmlFor="card-cvv" className="mb-1 block text-xs text-slate-400">CVV</label>
+                    <input
+                      id="card-cvv"
+                      autoComplete="cc-csc"
+                      inputMode="numeric"
+                      type="password"
+                      value={card.cvv}
+                      onChange={(event) => updateCardField('cvv', event.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="123"
+                      maxLength={4}
+                      aria-invalid={Boolean(paymentErrors.cvv)}
+                      aria-describedby={paymentErrors.cvv ? 'card-cvv-error' : undefined}
+                      className={`w-full rounded-xl border bg-slate-950/50 px-3 py-2.5 text-sm text-white outline-none focus:border-brand-400 ${paymentErrors.cvv ? 'border-red-400' : 'border-white/10'}`}
+                    />
+                    {paymentErrors.cvv && <p id="card-cvv-error" className="mt-1 text-xs text-red-400">{paymentErrors.cvv}</p>}
                   </div>
                 </div>
               )}

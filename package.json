@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
+    "predev": "prisma generate",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
     "build": "next build",
+    "prebuild": "prisma generate",
     "start": "next start",
     "lint": "next lint"
   },

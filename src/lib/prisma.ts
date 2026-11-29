@@ -2,7 +2,7 @@ import { PrismaClient } from "../../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 let _prisma: PrismaClient | any;
-const PRISMA_SCHEMA_VERSION = "20261129-persisted-orders-neighborhood";
+const PRISMA_SCHEMA_VERSION = "20261129-persisted-orders-neighborhood-v2";
 
 // Os testes unitários não precisam iniciar uma conexão com o PostgreSQL. Fora
 // deles, a aplicação deve sempre usar o banco configurado; um mock em

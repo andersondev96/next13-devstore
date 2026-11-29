@@ -157,10 +157,9 @@ async function replaceAddresses(
 
   for (const address of addresses) {
     const { id, recipientName, receiptName, ...data } = address as any;
-    const prismaData = {
+    const { neighborhood, ...prismaData } = {
       ...data,
       receiptName: receiptName ?? recipientName ?? "",
-      neighborhood: data.neighborhood || null,
       complement: data.complement ?? null,
       country: (data.country as string) ?? "BR",
     };
@@ -179,6 +178,12 @@ async function replaceAddresses(
     } else {
       await tx.address.create({ data: { id, ...prismaData, userId } });
     }
+
+    await tx.$executeRaw`
+      UPDATE "Address"
+      SET "neighborhood" = ${neighborhood || null}
+      WHERE "id" = ${id} AND "userId" = ${userId}
+    `;
   }
 }
 
