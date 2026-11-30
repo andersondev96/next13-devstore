@@ -6,6 +6,7 @@ import { authOptions, socialProviders } from '@/lib/auth'
 import { getOrdersByUserId } from '@/data/orders'
 import { findUserById, toPublicStoredUser } from '@/lib/users'
 import { Metadata } from 'next'
+import { ArrowRight } from 'lucide-react'
 import { getServerSession } from 'next-auth/next'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -167,11 +168,20 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           emailVerificationSentAt: null,
         }} />
 
-        <SectionTitle
-          eyebrow="Historico"
-          title="Pedidos recentes"
-          description="Acompanhe status, itens comprados e totais dos pedidos vinculados a sua conta."
-        />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <SectionTitle
+            eyebrow="Historico"
+            title="Pedidos recentes"
+            description="Acompanhe status, itens comprados e totais dos pedidos vinculados a sua conta."
+          />
+          <Link
+            href="/orders"
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-brand-400/40 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+          >
+            Ver todos os pedidos
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
 
         {orders.length > 0 ? (
           <div className="grid gap-4">
