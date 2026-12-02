@@ -37,6 +37,7 @@ interface CreateOrderInput {
   paymentMethod: "PIX" | "Cartão de crédito";
   paymentDetails: string;
   payment: string;
+  paymentStatus?: "PENDING" | "PAID" | "CANCELED";
   items: {
     productId: number;
     quantity: number;
@@ -67,7 +68,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     const order: StoredOrder = {
       id: input.publicId,
       date: new Date().toISOString(),
-      status: "Processando",
+      status: input.paymentStatus === "CANCELED" ? "Cancelado" : "Processando",
       items,
       total: input.total,
       address: input.address,
@@ -92,7 +93,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
         address: input.address,
         paymentMethod: input.paymentMethod,
         paymentDetails: input.paymentDetails,
-        status: "PAID",
+        status: input.paymentStatus ?? "PAID",
       },
     });
 
@@ -152,6 +153,44 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     discount: input.discount,
     shipping: input.shipping ?? 0,
   };
+}
+
+export async function updateStoredOrderPaymentStatus(
+  publicId: string,
+  paymentStatus: "PAID" | "CANCELED",
+): Promise<number> {
+  if (IS_TEST) {
+    let updated = 0;
+    for (const [userId, orders] of memoryOrders) {
+      memoryOrders.set(
+        userId,
+        orders.map((order) => {
+          if (order.id !== publicId) return order;
+          updated += 1;
+          return {
+            ...order,
+            status: paymentStatus === "PAID" ? "Processando" : "Cancelado",
+            payment: paymentStatus === "PAID"
+              ? "Stripe — pagamento confirmado"
+              : "Stripe — pagamento cancelado",
+          };
+        }),
+      );
+    }
+    return updated;
+  }
+
+  const result = await prisma.order.updateMany({
+    where: { publicId },
+    data: {
+      status: paymentStatus,
+      paymentDetails:
+        paymentStatus === "PAID"
+          ? "Pagamento confirmado pelo Stripe"
+          : "Pagamento cancelado pelo Stripe",
+    },
+  });
+  return result.count;
 }
 
 export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {

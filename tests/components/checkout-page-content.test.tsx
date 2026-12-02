@@ -94,7 +94,7 @@ describe('CheckoutPageContent', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
     await user.click(screen.getByRole('button', { name: 'Continuar para pagamento' }))
     await user.click(screen.getByRole('button', { name: 'Revisar pedido' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar compra' }))
+    await user.click(screen.getByRole('button', { name: 'Ir para pagamento seguro' }))
 
     await waitFor(() => {
       expect(placeOrderActionMock).toHaveBeenCalled()
@@ -153,8 +153,12 @@ describe('CheckoutPageContent', () => {
     expect(saveAddressCheckbox).toBeChecked()
   })
 
-  it('aplica máscaras e valida número, validade e CVV antes de avançar', async () => {
+  it('envia o cliente ao checkout do Stripe sem coletar os dados do cartão na loja', async () => {
     const user = userEvent.setup()
+    placeOrderActionMock.mockResolvedValue({
+      success: false,
+      message: 'Não foi possível iniciar o pagamento. Tente novamente.',
+    })
 
     render(
       <CheckoutPageContent
@@ -176,23 +180,19 @@ describe('CheckoutPageContent', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar para endereço' }))
     await user.click(screen.getByRole('button', { name: 'Continuar para pagamento' }))
     await user.click(screen.getByRole('button', { name: /Cartão de crédito/ }))
-
-    const numberInput = screen.getByLabelText('Número do cartão')
-    const expiryInput = screen.getByLabelText('Validade')
-    const cvvInput = screen.getByLabelText('CVV')
-    await user.type(numberInput, '4111111111111112')
-    await user.type(expiryInput, '1329')
-    await user.type(cvvInput, '12a')
-
-    expect(numberInput).toHaveValue('4111 1111 1111 1112')
-    expect(expiryInput).toHaveValue('13/29')
-    expect(cvvInput).toHaveValue('12')
+    expect(screen.getByText(/página de pagamento hospedada pelo Stripe/)).toBeVisible()
+    expect(screen.queryByLabelText('Número do cartão')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Validade')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('CVV')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Revisar pedido' }))
+    await user.click(screen.getByRole('button', { name: 'Ir para pagamento seguro' }))
 
-    expect(screen.getByText('Informe um número de cartão válido.')).toBeVisible()
-    expect(screen.getByText('Informe a validade no formato MM/AA.')).toBeVisible()
-    expect(screen.getByText('Informe um CVV válido.')).toBeVisible()
-    expect(screen.getByText('Informe o nome impresso no cartão.')).toBeVisible()
+    await waitFor(() => {
+      expect(placeOrderActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentMethod: 'card' }),
+      )
+    })
+    expect(placeOrderActionMock.mock.calls[0][0]).not.toHaveProperty('card')
   })
 })
