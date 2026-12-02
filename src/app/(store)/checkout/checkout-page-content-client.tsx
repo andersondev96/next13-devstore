@@ -11,6 +11,8 @@ import { placeOrderAction } from '@/app/api/checkout/actions'
 import { useCart } from '@/context/cart-context'
 import type { StoredAddress } from '@/lib/users'
 import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
+import { calculateShipping } from '@/lib/shipping'
+import { isInstallmentsAvailable, MAX_INSTALLMENTS } from '@/lib/installments'
 
 const steps = ['Revisão', 'Endereço', 'Pagamento', 'Confirmação']
 
@@ -83,7 +85,7 @@ export function CheckoutPageContent({
   const [isPending, startTransition] = useTransition()
   const [orderId, setOrderId] = useState<string | null>(initialOrderId)
 
-  const shipping = 0
+  const shipping = calculateShipping(totalPrice)
   const grandTotal = totalWithDiscount + shipping
 
   useEffect(() => {
@@ -394,7 +396,9 @@ export function CheckoutPageContent({
                 </button>
                 <button type="button" onClick={() => { setPaymentMethod('card'); setError(null) }} className={`rounded-2xl border p-4 text-left ${paymentMethod === 'card' ? 'border-brand-400 bg-brand-500/10' : 'border-white/10'}`}>
                   <p className="font-semibold text-white">Cartão de crédito</p>
-                  <p className="mt-1 text-sm text-slate-400">Pagamento seguro com cartão</p>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Até {MAX_INSTALLMENTS}x sem juros em compras acima de R$ 49,90
+                  </p>
                 </button>
               </div>
 
@@ -427,7 +431,11 @@ export function CheckoutPageContent({
                 </div>
                 <div className="rounded-2xl border border-white/10 p-4">
                   <p className="flex items-center gap-2 text-sm font-semibold text-white"><CreditCard className="h-4 w-4 text-brand-300" />Pagamento</p>
-                  <p className="mt-2 text-sm text-slate-400">{paymentMethod === 'pix' ? 'PIX — pagamento via Stripe' : 'Cartão — pagamento seguro via Stripe'}</p>
+                  <p className="mt-2 text-sm text-slate-400">
+                    {paymentMethod === 'pix'
+                      ? 'PIX — pagamento via Stripe'
+                      : `Cartão — pagamento via Stripe${isInstallmentsAvailable(grandTotal) ? `, até ${MAX_INSTALLMENTS}x sem juros` : ''}`}
+                  </p>
                 </div>
               </div>
               {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
@@ -447,7 +455,10 @@ export function CheckoutPageContent({
             <div className="mt-5 space-y-3 text-sm text-slate-300">
               <div className="flex justify-between"><span>Subtotal</span><span>{formatBRL(totalPrice)}</span></div>
               {coupon && <div className="flex justify-between text-emerald-400"><span>Desconto ({coupon.code})</span><span>-{formatBRL(discount)}</span></div>}
-              <div className="flex justify-between"><span>Frete</span><span className="uppercase">Grátis</span></div>
+              <div className="flex justify-between">
+                <span>Frete</span>
+                <span>{shipping === 0 ? 'Grátis' : formatBRL(shipping)}</span>
+              </div>
               <div className="h-px bg-white/10" />
               <div className="flex justify-between text-base font-semibold text-white"><span>Total</span><span>{formatBRL(grandTotal)}</span></div>
             </div>

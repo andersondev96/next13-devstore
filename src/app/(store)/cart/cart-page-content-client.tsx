@@ -11,6 +11,10 @@ import {
     removeFromCartAction,
 } from '@/app/api/products/[slug]/actions'
 import { applyCouponAction } from '@/app/api/cart/actions'
+import {
+    amountUntilFreeShipping,
+    calculateShipping,
+} from '@/lib/shipping'
 
 function formatBRL(value: number) {
     return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -48,6 +52,8 @@ export function CartPageContent() {
     const [couponInput, setCouponInput] = useState('')
     const [couponError, setCouponError] = useState<string | null>(null)
     const [isCouponPending, startCouponTransition] = useTransition()
+    const shipping = calculateShipping(totalPrice)
+    const grandTotal = totalWithDiscount + shipping
 
     // Alteração de quantidade sempre revalida o estoque atual no servidor.
     // Como o estoque é do produto (não do tamanho), somamos a quantidade
@@ -332,14 +338,27 @@ export function CartPageContent() {
 
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">Entrega</span>
-                                <span className="uppercase">Grátis</span>
+                                <span>{shipping === 0 ? 'Grátis' : formatBRL(shipping)}</span>
                             </div>
+
+                            <p
+                                aria-live="polite"
+                                className={`rounded-lg px-3 py-2 text-sm ${
+                                    shipping === 0
+                                        ? 'bg-emerald-500/10 text-emerald-300'
+                                        : 'bg-cyan-500/10 text-cyan-200'
+                                }`}
+                            >
+                                {shipping === 0
+                                    ? 'Parabéns! Você já tem frete grátis.'
+                                    : `Faltam ${formatBRL(amountUntilFreeShipping(totalPrice))} para liberar o frete grátis.`}
+                            </p>
 
                             <div className="h-px w-full bg-white/10"></div>
 
                             <div className="flex items-center justify-between text-base font-semibold text-white">
                                 <span>Total</span>
-                                <span>{formatBRL(totalWithDiscount)}</span>
+                                <span>{formatBRL(grandTotal)}</span>
                             </div>
                         </div>
 

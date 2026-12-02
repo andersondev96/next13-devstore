@@ -13,6 +13,8 @@ import {
 } from "@/lib/order-store";
 import { prisma } from "@/lib/prisma";
 import { getAppUrl, getStripe } from "@/lib/stripe";
+import { isInstallmentsAvailable } from "@/lib/installments";
+import { calculateShipping } from "@/lib/shipping";
 
 const addressSchema = z.object({
   label: z.string().trim().min(1).max(100),
@@ -102,7 +104,12 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     discount = couponResult.discount ?? 0;
   }
 
-  const total = Math.max(Math.round((subtotal - discount) * 100) / 100, 0);
+  const totalBeforeShipping = Math.max(
+    Math.round((subtotal - discount) * 100) / 100,
+    0,
+  );
+  const shipping = calculateShipping(subtotal);
+  const total = totalBeforeShipping + shipping;
   const orderId = `LM-${crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
   const addressText = [
@@ -162,7 +169,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
       items: parsed.data.items,
       subtotal,
       discount,
-      shipping: 0,
+      shipping,
       total,
     });
   } catch (error) {
@@ -188,23 +195,50 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
       allowed_payment_method_types: [parsed.data.paymentMethod],
+      ...(parsed.data.paymentMethod === "card"
+        ? {
+            payment_method_options: {
+              card: {
+                installments: {
+                  enabled: isInstallmentsAvailable(total),
+                },
+              },
+            },
+          }
+        : {}),
       locale: "pt-BR",
       customer_email: user.email,
-      line_items: parsed.data.items.map((item) => {
-        const product = data.products.find((candidate) => candidate.id === item.productId);
-        if (!product) throw new Error("PRODUCT_NOT_FOUND");
+      line_items: [
+        ...parsed.data.items.map((item) => {
+          const product = data.products.find((candidate) => candidate.id === item.productId);
+          if (!product) throw new Error("PRODUCT_NOT_FOUND");
 
-        return {
-          price_data: {
-            currency: "brl",
-            product_data: {
-              name: `${product.title}${item.size ? ` — ${item.size}` : ""}`,
+          return {
+            price_data: {
+              currency: "brl",
+              product_data: {
+                name: `${product.title}${item.size ? ` — ${item.size}` : ""}`,
+              },
+              unit_amount: Math.round(product.price * 100),
             },
-            unit_amount: Math.round(product.price * 100),
-          },
-          quantity: item.quantity,
-        };
-      }),
+            quantity: item.quantity,
+          };
+        }),
+        ...(shipping > 0
+          ? [
+              {
+                price_data: {
+                  currency: "brl",
+                  product_data: {
+                    name: "Frete padrão",
+                  },
+                  unit_amount: Math.round(shipping * 100),
+                },
+                quantity: 1,
+              },
+            ]
+          : []),
+      ],
       ...(stripeCoupon ? { discounts: [{ coupon: stripeCoupon.id }] } : {}),
       metadata: {
         publicId: orderId,
@@ -217,6 +251,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
         delivery_zip_code: parsed.data.address.zipCode,
         delivery_city: parsed.data.address.city,
         delivery_state: parsed.data.address.state,
+        shipping_amount: shipping.toFixed(2),
       },
       payment_intent_data: {
         metadata: {
