@@ -101,6 +101,7 @@ model Product {
   price       Decimal @db.Decimal(10, 2)
   description String
   featured    Boolean @default(false)
+  discontinued Boolean @default(false)
   rating      Float   @default(0)
   ratingCount Int     @default(0)
 

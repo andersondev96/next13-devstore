@@ -43,6 +43,7 @@ export default async function WishlistPage() {
       image: product.images[0]?.url ?? '/icon.png',
       description: product.description,
       featured: product.featured,
+      discontinued: product.discontinued,
       rating: {
         rate: product.rating,
         count: product.ratingCount,

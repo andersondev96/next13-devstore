@@ -14,6 +14,9 @@ interface AddToCartButtonProps extends ComponentProps<'button'> {
   productImage: string
   productSize?: string
   stock: number
+  unavailable?: boolean
+  idleLabel?: string
+  onSuccess?: () => void
 }
 
 export function AddToCartButton({
@@ -23,6 +26,9 @@ export function AddToCartButton({
   productImage,
   productSize,
   stock,
+  unavailable = false,
+  idleLabel = 'Adicionar ao carrinho',
+  onSuccess,
   disabled,
   className,
   ...props
@@ -34,7 +40,7 @@ export function AddToCartButton({
   // não do tamanho, então o limite considera tudo que já está no carrinho.
   const currentQuantityInCart = getQuantityInCart(productId)
   const isOutOfStock = currentQuantityInCart >= stock
-  const isDisabled = disabled || isPending || isOutOfStock
+  const isDisabled = disabled || unavailable || isPending || isOutOfStock
 
   function handleAddProductToCart() {
     startTransition(async () => {
@@ -55,6 +61,7 @@ export function AddToCartButton({
         stock: result.product?.stock ?? stock,
         size: productSize,
       })
+      onSuccess?.()
 
       toast.success(
         productSize
@@ -75,11 +82,13 @@ export function AddToCartButton({
       )}
       {...props}
     >
-      {isPending
+      {unavailable
+        ? 'Produto indisponível'
+        : isPending
         ? 'Adicionando...'
         : isOutOfStock
           ? 'Fora de estoque'
-          : 'Adicionar ao carrinho'}
+        : idleLabel}
     </Button>
   )
 }

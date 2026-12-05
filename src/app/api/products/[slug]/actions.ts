@@ -17,6 +17,7 @@ export interface ChangeCartItemQuantityResult {
     price: number;
     image: string;
     stock: number;
+    discontinued?: boolean;
   };
   quantity: number;
 }
@@ -52,6 +53,15 @@ export async function changeCartItemQuantityAction(
     return {
       success: false,
       message: "Produto não encontrado.",
+      quantity: 0,
+    };
+  }
+
+  if (productResult.product.discontinued && parsed.data.quantity > 0) {
+    return {
+      success: false,
+      message: "Produto indisponível.",
+      product: productResult.product,
       quantity: 0,
     };
   }

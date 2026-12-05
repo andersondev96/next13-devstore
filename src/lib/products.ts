@@ -25,7 +25,7 @@ export interface ProductListResult {
 }
 
 export interface ProductQuantityResult {
-  product?: Pick<Product, "id" | "title" | "price" | "image" | "stock">;
+  product?: Pick<Product, "id" | "title" | "price" | "image" | "stock" | "discontinued">;
   quantity: number;
 }
 
@@ -62,6 +62,7 @@ function legacyProductToApi(product: LegacyProduct): Product {
     image: product.image,
     description: product.description,
     featured: product.featured,
+    discontinued: false,
     rating: product.rating,
     stock: product.stock,
     sizes: product.sizes,
@@ -82,6 +83,7 @@ function productRecordToApi(product: ProductRecord): Product {
     image: product.images[0]?.url ?? "/icon.png",
     description: product.description,
     featured: product.featured,
+    discontinued: product.discontinued,
     rating: {
       rate: product.rating,
       count: product.ratingCount,
@@ -143,6 +145,7 @@ async function seedCatalog() {
           price: legacyProduct.price,
           description: legacyProduct.description,
           featured: legacyProduct.featured,
+          discontinued: false,
           rating: legacyProduct.rating.rate,
           ratingCount: legacyProduct.rating.count,
           categoryId: category.id,
@@ -323,6 +326,7 @@ export async function validateProductQuantity(
       price: product.price,
       image: product.image,
       stock: product.stock,
+      discontinued: product.discontinued,
     },
     quantity,
   };

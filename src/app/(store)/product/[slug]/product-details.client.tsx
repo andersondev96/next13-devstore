@@ -115,7 +115,7 @@ export function ProductDetailsClient({ product }: ProductDetailsClientProps) {
         </div>
 
         <div className="mt-auto">
-          {displayStock > 0 ? (
+          {displayStock > 0 && !product.discontinued ? (
             canAddToCart ? (
               <AddToCartButton
                 productId={product.id}
@@ -124,6 +124,7 @@ export function ProductDetailsClient({ product }: ProductDetailsClientProps) {
                 productImage={product.image}
                 productSize={selectedSize ?? undefined}
                 stock={product.stock}
+                unavailable={product.discontinued}
                 className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-brand-500 font-semibold text-white transition-all hover:bg-brand-400 hover:brightness-110"
               />
             ) : (
@@ -141,7 +142,7 @@ export function ProductDetailsClient({ product }: ProductDetailsClientProps) {
               disabled
               className="mt-8 flex h-12 w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-800 font-semibold text-white opacity-50"
             >
-              Fora de estoque
+              {product.discontinued ? 'Produto indisponível' : 'Fora de estoque'}
             </button>
           )}
         </div>

@@ -6,6 +6,7 @@ export interface Product {
   image: string;
   description: string;
   featured: boolean;
+  discontinued?: boolean;
   rating?: {
     rate: number;
     count: number;

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { Heart, ShoppingBag } from 'lucide-react'
-import { ProductCard } from '../(home)/product-card'
+import { WishlistProductCard } from './wishlist-product-card.client'
 import { useWishlist } from '@/context/wishlist-context'
 import type { Product } from '@/data/types/product'
 
@@ -17,10 +17,10 @@ export function WishlistContent({ products }: { products: Product[] }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-pink-300">
-            Minha seleção
+            Seus favoritos
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-white sm:text-4xl">
-            Lista de desejos
+            Meus Favoritos
           </h1>
         </div>
         <span className="rounded-full bg-pink-500/15 px-4 py-2 text-sm font-semibold text-pink-300 ring-1 ring-inset ring-pink-400/20">
@@ -48,7 +48,7 @@ export function WishlistContent({ products }: { products: Product[] }) {
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visibleProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <WishlistProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
