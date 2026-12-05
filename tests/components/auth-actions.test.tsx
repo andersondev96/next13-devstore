@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AuthActions } from '@/features/auth/auth-actions'
 
@@ -13,5 +13,18 @@ describe('AuthActions', () => {
             'title',
             'Entrar ou criar conta com e-mail',
         )
+    })
+
+    it('shows the user initial when the avatar image fails to load', () => {
+        render(
+            <AuthActions
+                user={{ name: 'Anderson', image: 'https://example.com/avatar.png' }}
+            />,
+        )
+
+        fireEvent.error(screen.getByRole('img', { name: 'Anderson' }))
+
+        expect(screen.queryByRole('img', { name: 'Anderson' })).not.toBeInTheDocument()
+        expect(screen.getByText('A')).toBeInTheDocument()
     })
 })

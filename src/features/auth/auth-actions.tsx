@@ -3,8 +3,47 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { signIn, signOut } from 'next-auth/react'
+import { useState } from 'react'
 import { LogOut, Mail, UserRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
+
+function UserAvatar({
+  image,
+  name,
+}: {
+  image?: string | null
+  name?: string | null
+}) {
+  const [imageError, setImageError] = useState(false)
+
+  if (image && !imageError) {
+    return (
+      <span
+        className="relative inline-flex shrink-0 grow-0 basis-auto overflow-hidden rounded-full bg-slate-950/80"
+        style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
+      >
+        <Image
+          src={image}
+          fill
+          sizes="32px"
+          unoptimized
+          className="object-cover"
+          alt={name ?? 'Avatar da conta'}
+          onError={() => setImageError(true)}
+        />
+      </span>
+    )
+  }
+
+  return (
+    <span
+      className="flex shrink-0 grow-0 basis-auto items-center justify-center rounded-full bg-brand-500/20 text-sm font-semibold text-brand-200"
+      style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
+    >
+      {name ? name.charAt(0).toUpperCase() : <UserRound className="h-5 w-5" />}
+    </span>
+  )
+}
 
 interface AuthActionsProps {
   user?: {
@@ -67,29 +106,11 @@ export function AuthActions({
           title="Minha conta"
           aria-label="Minha conta"
         >
-          {user.image ? (
-            <span
-              className="inline-flex shrink-0 grow-0 basis-auto overflow-hidden rounded-full bg-slate-950/80"
-              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
-            >
-              <img
-                src={user.image}
-                className="h-full w-full object-cover"
-                alt={user.name ?? 'Avatar da conta'}
-              />
-            </span>
-          ) : (
-            <span
-              className="flex shrink-0 grow-0 basis-auto items-center justify-center rounded-full bg-brand-500/20 text-sm font-semibold text-brand-200"
-              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32 }}
-            >
-              {user.name ? (
-                user.name.charAt(0).toUpperCase()
-              ) : (
-                <UserRound className="h-5 w-5" />
-              )}
-            </span>
-          )}
+          <UserAvatar
+            key={user.image ?? ''}
+            image={user.image}
+            name={user.name}
+          />
 
           <span className="hidden text-sm font-medium sm:block">{label}</span>
         </Link>
