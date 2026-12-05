@@ -28,8 +28,8 @@ Esta é a checklist de implementação baseada no backlog de histórias de usuá
 ## Sprint 4 — Engajamento
 
 - [x] **US 2.3:** Avaliar e comentar um produto
-- [ ] **US 6.1:** Adicionar/remover produto da wishlist
-- [ ] **US 6.2:** Visualizar wishlist
+- [x] **US 6.1:** Adicionar/remover produto da wishlist
+- [x] **US 6.2:** Visualizar wishlist
 
 ## Sprint 5 — Gestão
 
