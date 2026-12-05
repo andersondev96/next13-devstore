@@ -49,7 +49,9 @@ export default async function Home({ searchParams }: HomeProps) {
     ? firstPage
     : await fetchProductsPage(resolvedSearchParams, currentPage)
 
-  const products = [...pageToRender.products]
+  const products = Array.from(
+    new Map(pageToRender.products.map((product) => [product.id, product])).values(),
+  )
 
   // Coloca os produtos indisponíveis no final da lista
   products.sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0))

@@ -21,6 +21,8 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
     const { status } = useSession()
 
     const [reviews, setReviews] = useState<Review[]>([])
+    const [canReview, setCanReview] = useState(false)
+    const [existingReview, setExistingReview] = useState<Review | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
@@ -36,7 +38,9 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
             const response = await api(`/products/${productSlug}/reviews`)
             if (!response.ok) throw new Error()
             const data = await response.json()
-            setReviews(data)
+            setReviews(data.reviews)
+            setCanReview(data.canReview)
+            setExistingReview(data.existingReview)
         } catch (err) {
             setError('Falha ao carregar as avaliações.')
         } finally {
@@ -73,6 +77,8 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
 
             const newReview = await response.json()
             setReviews((prev) => [newReview, ...prev]) // Optimistic update
+            setCanReview(false)
+            setExistingReview(newReview)
             setNewComment('')
             setNewRating(0)
         } catch (err: any) {
@@ -82,10 +88,8 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
         }
     }
 
-    const canReview = status === 'authenticated'
-
     return (
-        <div className="flex flex-col gap-8">
+        <section id="reviews" className="scroll-mt-24 flex flex-col gap-8">
             <h2 className="text-2xl font-bold text-white">Avaliações de Clientes</h2>
 
             {canReview && (
@@ -109,7 +113,7 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                     <div className="mt-4">
                         <label htmlFor="comment" className="block text-sm font-medium text-slate-300">Seu comentário</label>
                         <textarea id="comment" name="comment" rows={4} value={newComment} onChange={(e) => setNewComment(e.target.value)}
-                            className="mt-1 block w-full rounded-md border-slate-700 bg-slate-800 text-white shadow-sm focus:border-violet-500 focus:ring-violet-500 sm:text-sm"
+                            className="mt-1 block w-full rounded-md border-slate-700 bg-slate-800 p-4 text-white shadow-sm focus:border-violet-500 focus:ring-violet-500 sm:text-sm"
                             placeholder="O que você achou do produto?" required minLength={3} maxLength={500} />
                     </div>
 
@@ -119,6 +123,18 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                         {isSubmitting ? 'Enviando...' : 'Enviar Avaliação'}
                     </button>
                 </form>
+            )}
+
+            {status === 'unauthenticated' && (
+                <p className="rounded-lg border border-white/10 bg-slate-900/50 p-4 text-sm text-slate-400">
+                    Faça login e compre este produto para deixar uma avaliação.
+                </p>
+            )}
+
+            {status === 'authenticated' && existingReview && (
+                <p className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
+                    Você já avaliou este produto.
+                </p>
             )}
 
             <div className="space-y-6">
@@ -143,6 +159,6 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                     </>
                 )}
             </div>
-        </div>
+        </section>
     )
 }

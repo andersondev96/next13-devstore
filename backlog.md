@@ -117,11 +117,14 @@
 
 **Critérios de aceite:**
 
-- Apenas usuários autenticados podem avaliar.
-- Um usuário só pode avaliar um produto que já constou em algum pedido finalizado dele.
-- A nota média do produto é recalculada automaticamente após uma nova avaliação.
-- Comentários passam por uma validação simples (tamanho mínimo/máximo, sem campos vazios).
-- O autor da avaliação vê seu próprio nome/apelido junto ao comentário.
+- Dado que o cliente está autenticado e o produto consta em um pedido pago/concluído dele, então o formulário de avaliação é exibido.
+- O cliente não pode avaliar o produto se ele não consta em um pedido pago/concluído ou se o pedido foi cancelado.
+- Cada usuário pode enviar apenas uma avaliação por produto.
+- A nota deve ser um valor inteiro de 1 a 5 estrelas.
+- O comentário é obrigatório, não pode conter apenas espaços e deve ter entre 3 e 500 caracteres.
+- A nota média e a quantidade de avaliações do produto são recalculadas automaticamente após o envio.
+- O nome do autor é exibido junto à avaliação para todos os visitantes.
+- Se o usuário não atender às regras de elegibilidade ou tentar enviar dados inválidos, o sistema informa o motivo sem publicar a avaliação.
 
 **Prioridade:** Média | **Estimativa:** G
 

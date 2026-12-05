@@ -14,6 +14,7 @@ export interface StoredOrderItem {
   slug: string;
   quantity: number;
   price: number;
+  hasReview: boolean;
   size?: string;
 }
 
@@ -21,6 +22,7 @@ export interface StoredOrder {
   id: string;
   date: string;
   status: StoredOrderStatus;
+  reviewEligible: boolean;
   items: StoredOrderItem[];
   total: number;
   address: string;
@@ -62,6 +64,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
         slug: product?.slug ?? "",
         quantity: item.quantity,
         price: product?.price ?? 0,
+        hasReview: false,
         size: item.size,
       };
     });
@@ -69,6 +72,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
       id: input.publicId,
       date: new Date().toISOString(),
       status: input.paymentStatus === "CANCELED" ? "Cancelado" : "Processando",
+      reviewEligible: input.paymentStatus === "PAID" || input.paymentStatus === undefined,
       items,
       total: input.total,
       address: input.address,
@@ -135,6 +139,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     id: input.publicId,
     date: new Date().toISOString(),
     status: "Processando",
+    reviewEligible: input.paymentStatus === "PAID" || input.paymentStatus === undefined,
     items: input.items.map((item) => {
       const product = data.products.find((candidate) => candidate.id === item.productId);
       return {
@@ -143,6 +148,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
         slug: product?.slug ?? "",
         quantity: item.quantity,
         price: product?.price ?? 0,
+        hasReview: false,
         size: item.size,
       };
     }),
@@ -170,6 +176,7 @@ export async function updateStoredOrderPaymentStatus(
           return {
             ...order,
             status: paymentStatus === "PAID" ? "Processando" : "Cancelado",
+            reviewEligible: paymentStatus === "PAID",
             payment: paymentStatus === "PAID"
               ? "Stripe — pagamento confirmado"
               : "Stripe — pagamento cancelado",
@@ -208,7 +215,12 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
         include: {
           productVariant: {
             include: {
-              product: { include: { images: { orderBy: { position: "asc" } } } },
+              product: {
+                include: {
+                  images: { orderBy: { position: "asc" } },
+                  reviews: { where: { userId }, select: { id: true } },
+                },
+              },
             },
           },
         },
@@ -230,6 +242,7 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
       id: order.publicId,
       date: order.createdAt.toISOString(),
       status: statusMap[order.status] ?? "Processando",
+      reviewEligible: ["PAID", "SHIPPED", "DELIVERED"].includes(order.status),
       items: order.orderItems.map((item: any) => {
         const product = item.productVariant.product;
         return {
@@ -238,6 +251,7 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
           slug: product.slug,
           quantity: item.quantity,
           price: Number(item.priceAtPurchase),
+          hasReview: product.reviews.length > 0,
           size: item.productVariant.size ?? undefined,
         };
       }),

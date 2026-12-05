@@ -49,9 +49,46 @@ export async function GET(
     orderBy: { createdAt: "desc" },
   });
 
-  return Response.json(
-    reviews.map((review) => mapReview(review, product.externalId)),
-  );
+  const session = await auth();
+  const userId = session?.user?.id;
+  let canReview = false;
+  let existingReview = null;
+
+  if (userId) {
+    const eligibleOrder = await prisma.order.findFirst({
+      where: {
+        userId,
+        status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+        orderItems: {
+          some: {
+            productVariant: {
+              productId: product.id,
+            },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    canReview = Boolean(eligibleOrder);
+
+    const review = await prisma.review.findFirst({
+      where: {
+        productId: product.id,
+        userId,
+      },
+      include: { user: { select: { name: true } } },
+    });
+    existingReview = review
+      ? mapReview(review, product.externalId)
+      : null;
+    if (existingReview) canReview = false;
+  }
+
+  return Response.json({
+    reviews: reviews.map((review) => mapReview(review, product.externalId)),
+    canReview,
+    existingReview,
+  });
 }
 
 export async function POST(
@@ -68,6 +105,46 @@ export async function POST(
 
   if (!session?.user?.id) {
     return Response.json({ message: "Não autenticado." }, { status: 401 });
+  }
+
+  const eligibleOrder = await prisma.order.findFirst({
+    where: {
+      userId: session.user.id,
+      status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+      orderItems: {
+        some: {
+          productVariant: {
+            productId: product.id,
+          },
+        },
+      },
+    },
+    select: { id: true },
+  });
+
+  if (!eligibleOrder) {
+    return Response.json(
+      {
+        message:
+          "Você só pode avaliar um produto que consta em um pedido pago ou concluído.",
+      },
+      { status: 403 },
+    );
+  }
+
+  const existingReview = await prisma.review.findFirst({
+    where: {
+      productId: product.id,
+      userId: session.user.id,
+    },
+    select: { id: true },
+  });
+
+  if (existingReview) {
+    return Response.json(
+      { message: "Você já avaliou este produto." },
+      { status: 409 },
+    );
   }
 
   let body: unknown;

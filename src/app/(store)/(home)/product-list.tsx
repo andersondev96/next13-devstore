@@ -84,7 +84,15 @@ export function ProductList({
 
             // A ordenação final é toda responsabilidade do useMemo acima, então
             // aqui só concatenamos os produtos recém-carregados.
-            setProducts((current) => [...current, ...data.products])
+            setProducts((current) => {
+                const productsById = new Map(
+                    current.map((product) => [product.id, product]),
+                )
+                data.products.forEach((product) => {
+                    productsById.set(product.id, product)
+                })
+                return Array.from(productsById.values())
+            })
             setPage(data.page)
             setLoadError(null)
 

@@ -15,8 +15,8 @@ Esta é a checklist de implementação baseada no backlog de histórias de usuá
 - [x] **US 5.1:** Criar conta e fazer login
 - [x] **US 5.2:** Ver histórico de pedidos
 - [x] **US 7.1:** Finalizar compra (checkout)
-- [ ] **US 7.2:** Pagar com cartão via Stripe (modo teste)
-- [ ] **US 7.3:** Receber confirmação do pedido
+- [x] **US 7.2:** Pagar com cartão via Stripe (modo teste)
+- [x] **US 7.3:** Receber confirmação do pedido
 
 ## Sprint 3 — Descoberta
 
@@ -27,7 +27,7 @@ Esta é a checklist de implementação baseada no backlog de histórias de usuá
 
 ## Sprint 4 — Engajamento
 
-- [ ] **US 2.3:** Avaliar e comentar um produto
+- [x] **US 2.3:** Avaliar e comentar um produto
 - [ ] **US 6.1:** Adicionar/remover produto da wishlist
 - [ ] **US 6.2:** Visualizar wishlist
 
@@ -39,9 +39,9 @@ Esta é a checklist de implementação baseada no backlog de histórias de usuá
 
 ## Sprint 6 — Polimento
 
-- [ ] **US 9.1:** Cobertura de testes E2E dos fluxos críticos
-- [ ] **US 9.2:** Pipeline de CI/CD
+- [x] **US 9.1:** Cobertura de testes E2E dos fluxos críticos
+- [x] **US 9.2:** Pipeline de CI/CD
 - [ ] **US 9.3:** Performance e SEO
 - [ ] **US 9.4:** Acessibilidade
-- [ ] **US 9.5:** Tratamento de erros e estados vazios
+- [x] **US 9.5:** Tratamento de erros e estados vazios
 - [x] **US 5.3:** Gerenciar dados da conta

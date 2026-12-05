@@ -105,18 +105,33 @@ export default async function OrdersPage() {
                   {order.items.map((item) => (
                     <li key={`${order.id}-${item.name}-${item.size ?? ''}`} className="p-4">
                       {item.slug ? (
-                        <Link href={`/product/${item.slug}`} className="group flex items-center justify-between gap-4 rounded-xl">
-                          <div className="flex min-w-0 items-center gap-4">
-                            <Image src={item.image} width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl bg-slate-900 object-cover" alt={item.name} />
-                            <div className="min-w-0">
-                              <p className="font-medium text-slate-100 group-hover:text-brand-200">{item.name}</p>
-                              <p className="mt-1 text-sm text-slate-400">
-                                Quantidade: {item.quantity}{item.size ? ` · Tamanho: ${item.size}` : ''}
-                              </p>
+                        <div className="space-y-3">
+                          <Link href={`/product/${item.slug}`} className="group flex items-center justify-between gap-4 rounded-xl">
+                            <div className="flex min-w-0 items-center gap-4">
+                              <Image src={item.image} width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl bg-slate-900 object-cover" alt={item.name} />
+                              <div className="min-w-0">
+                                <p className="font-medium text-slate-100 group-hover:text-brand-200">{item.name}</p>
+                                <p className="mt-1 text-sm text-slate-400">
+                                  Quantidade: {item.quantity}{item.size ? ` · Tamanho: ${item.size}` : ''}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                          <p className="shrink-0 text-right font-semibold text-white">{currencyFormatter.format(item.price * item.quantity)}</p>
-                        </Link>
+                            <p className="shrink-0 text-right font-semibold text-white">{currencyFormatter.format(item.price * item.quantity)}</p>
+                          </Link>
+                          {order.reviewEligible && !item.hasReview && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-20">
+                              <p className="text-sm text-slate-400">
+                                Gostou do produto? Conte sua experiência para outros clientes.
+                              </p>
+                              <Link
+                                href={`/product/${item.slug}#reviews`}
+                                className="text-sm font-semibold text-brand-300 transition hover:text-brand-200"
+                              >
+                                Avaliar produto
+                              </Link>
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <div className="flex items-center justify-between gap-4">
                           <p className="font-medium text-slate-100">{item.name}</p>
