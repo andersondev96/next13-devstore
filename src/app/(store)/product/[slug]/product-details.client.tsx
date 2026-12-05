@@ -5,6 +5,7 @@ import { useCart } from '@/context/cart-context'
 import { Card } from '@/shared/ui/components/card'
 import { Product } from '@/data/types/products'
 import { useState } from 'react'
+import { WishlistButton } from '@/components/wishlist-button'
 
 interface ProductDetailsClientProps {
   product: Product
@@ -34,9 +35,16 @@ export function ProductDetailsClient({ product }: ProductDetailsClientProps) {
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-brand-300">
             Produto selecionado
           </p>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight text-white sm:text-4xl">
-            {product.title}
-          </h1>
+          <div className="mt-3 flex items-start justify-between gap-4">
+            <h1 className="text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              {product.title}
+            </h1>
+            <WishlistButton
+              productId={product.id}
+              showLabel
+              className="shrink-0"
+            />
+          </div>
           {product.rating && (
             <div className="mt-2 flex items-center gap-2">
               <span className="font-bold text-violet-400">

@@ -6,6 +6,7 @@ import { AuthActions } from '@/features/auth/auth-actions'
 import { CartWidget } from '@/features/cart/cart-widget'
 import { SearchForm } from '@/features/products/search-form'
 import { authOptions, socialProviders } from '@/lib/auth'
+import { Heart } from 'lucide-react'
 
 export async function Header() {
   const session = await getServerSession(authOptions)
@@ -40,6 +41,14 @@ export async function Header() {
         </div>
 
         <div className="flex shrink-0 flex-nowrap items-center gap-3 sm:gap-4">
+          <Link
+            href="/wishlist"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-slate-300 transition hover:bg-pink-500/15 hover:text-pink-300"
+            aria-label="Abrir lista de desejos"
+            title="Wishlist"
+          >
+            <Heart className="h-5 w-5" />
+          </Link>
           <CartWidget />
           <div className="hidden h-8 w-px bg-white/10 sm:block" />
           <AuthActions user={session?.user} availableProviders={socialProviders} />
