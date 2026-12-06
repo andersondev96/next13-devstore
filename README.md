@@ -115,6 +115,10 @@ pnpm install
 cp .env.example .env
 ```
 
+O monitoramento de erros com Sentry é opcional. Para habilitá-lo, configure
+`SENTRY_DSN` para erros no servidor e `NEXT_PUBLIC_SENTRY_DSN` para erros no
+navegador.
+
 > Como o servidor já está rodando na porta 3000, a aplicação deverá rodar na porta 3001.
 
 - Para executar a aplicação, execute os comandos:

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { Product } from '@/data/types/product'
 import { useCart } from '@/context/cart-context'
 import { ProductCard } from './product-card'
@@ -130,10 +131,17 @@ export function ProductList({
 
     if (sortedProducts.length === 0) {
         return (
-            <div className="flex h-96 items-center justify-center">
-                <p className="text-center text-zinc-400">
-                    Nenhum produto encontrado para os filtros selecionados.
+            <div className="flex min-h-96 flex-col items-center justify-center gap-4 text-center">
+                <h2 className="text-xl font-semibold text-white">Nenhum produto encontrado</h2>
+                <p className="max-w-md text-zinc-400">
+                    Não encontramos produtos com os filtros selecionados. Tente ajustar os filtros ou explore todo o catálogo.
                 </p>
+                <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-4 py-2 text-sm font-semibold text-violet-300 ring-1 ring-inset ring-violet-500/30 transition-colors hover:bg-violet-500/20"
+                >
+                    Ver todos os produtos
+                </Link>
             </div>
         )
     }

@@ -18,8 +18,12 @@ async function getProduct(slug: string): Promise<Product> {
     },
   })
 
-  if (!response.ok) {
+  if (response.status === 404) {
     notFound()
+  }
+
+  if (!response.ok) {
+    throw new Error(`Não foi possível carregar o produto (${response.status}).`)
   }
 
   const product = await response.json()
