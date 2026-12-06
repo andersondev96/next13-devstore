@@ -11,6 +11,7 @@ model User {
   id                       String   @id @default(uuid())
   name                     String
   email                    String   @unique
+  stripeCustomerId         String?  @unique
   password                 String
   image                    String?
   pendingEmail             String?
@@ -243,4 +244,40 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productVariantId])
+}
+
+model Coupon {
+  id               String                @id @default(uuid())
+  stripeCouponId   String                @unique
+  name             String?
+  amountOff        Int?
+  percentOff       Float?
+  currency         String?
+  duration         String
+  durationInMonths Int?
+  redeemBy         DateTime?
+  valid            Boolean
+  maxRedemptions   Int?
+  timesRedeemed    Int
+  syncedAt         DateTime              @updatedAt
+  promotionCodes   CouponPromotionCode[]
+}
+
+model CouponPromotionCode {
+  id                    String    @id @default(uuid())
+  stripePromotionCodeId String    @unique
+  couponId              String
+  code                  String    @unique
+  active                Boolean
+  expiresAt             DateTime?
+  maxRedemptions        Int?
+  timesRedeemed         Int
+  firstTimeTransaction  Boolean
+  minimumAmount         Int?
+  minimumAmountCurrency String?
+  syncedAt              DateTime  @updatedAt
+
+  coupon Coupon @relation(fields: [couponId], references: [stripeCouponId], onDelete: Cascade)
+
+  @@index([couponId])
 }

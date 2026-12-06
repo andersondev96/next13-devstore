@@ -20,6 +20,7 @@ import {
 } from "@/lib/stripe-products";
 import { isInstallmentsAvailable } from "@/lib/installments";
 import { calculateShipping } from "@/lib/shipping";
+import { getOrCreateStripeCustomerId } from "@/lib/stripe-customers";
 
 const addressSchema = z.object({
   label: z.string().trim().min(1).max(100),
@@ -104,21 +105,34 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     }
   }
 
+  const shipping = calculateShipping(subtotal);
   let discount = 0;
+  let stripePromotionCodeId: string | undefined;
   if (parsed.data.couponCode) {
-    const couponResult = validateCoupon(parsed.data.couponCode, subtotal);
-    if (!couponResult.success) {
-      return { success: false, message: couponResult.message };
+    try {
+      const couponResult = await validateCoupon(
+        parsed.data.couponCode,
+        subtotal,
+        session.user.id,
+      );
+      if (!couponResult.success) {
+        return { success: false, message: couponResult.message };
+      }
+      discount = couponResult.discount ?? 0;
+      stripePromotionCodeId = couponResult.stripePromotionCodeId;
+    } catch (error) {
+      console.error("Não foi possível sincronizar os cupons com o Stripe.", error);
+      return {
+        success: false,
+        message: "Não foi possível validar o cupom. Tente novamente.",
+      };
     }
-    discount = couponResult.discount ?? 0;
   }
 
-  const totalBeforeShipping = Math.max(
-    Math.round((subtotal - discount) * 100) / 100,
+  const total = Math.max(
+    Math.round((subtotal + shipping - discount) * 100) / 100,
     0,
   );
-  const shipping = calculateShipping(subtotal);
-  const total = totalBeforeShipping + shipping;
   const orderId = `LM-${crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
   const addressText = [
@@ -194,13 +208,11 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     const stripe = getStripe();
     const appUrl = getAppUrl();
     const stripeProductIds = await syncStripeProductLinks();
-    const stripeCoupon = discount > 0
-      ? await stripe.coupons.create({
-          amount_off: Math.round(discount * 100),
-          currency: "brl",
-          duration: "once",
-        })
-      : undefined;
+    const stripeCustomerId = await getOrCreateStripeCustomerId(
+      session.user.id,
+      user.email,
+      user.name,
+    );
 
     checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -217,7 +229,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
           }
         : {}),
       locale: "pt-BR",
-      customer_email: user.email,
+      customer: stripeCustomerId,
       line_items: [
         ...parsed.data.items.map((item) => {
           const product = productsById.get(item.productId);
@@ -250,7 +262,9 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
             ]
           : []),
       ],
-      ...(stripeCoupon ? { discounts: [{ coupon: stripeCoupon.id }] } : {}),
+      ...(stripePromotionCodeId
+        ? { discounts: [{ promotion_code: stripePromotionCodeId }] }
+        : {}),
       metadata: {
         publicId: orderId,
         userId: session.user.id,

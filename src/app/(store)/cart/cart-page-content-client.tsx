@@ -53,7 +53,7 @@ export function CartPageContent() {
     const [couponError, setCouponError] = useState<string | null>(null)
     const [isCouponPending, startCouponTransition] = useTransition()
     const shipping = calculateShipping(totalPrice)
-    const grandTotal = totalWithDiscount + shipping
+    const grandTotal = totalWithDiscount
 
     // Alteração de quantidade sempre revalida o estoque atual no servidor.
     // Como o estoque é do produto (não do tamanho), somamos a quantidade

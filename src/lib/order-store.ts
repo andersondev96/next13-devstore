@@ -208,6 +208,33 @@ export async function updateStoredOrderPaymentStatus(
   return result.count;
 }
 
+export async function updateStoredOrderStripeTotals(
+  publicId: string,
+  total: number,
+  discount: number,
+): Promise<number> {
+  if (IS_TEST) {
+    let updated = 0;
+    for (const [userId, orders] of memoryOrders) {
+      memoryOrders.set(
+        userId,
+        orders.map((order) => {
+          if (order.id !== publicId) return order;
+          updated += 1;
+          return { ...order, total, discount };
+        }),
+      );
+    }
+    return updated;
+  }
+
+  const result = await prisma.order.updateMany({
+    where: { publicId },
+    data: { total, discount },
+  });
+  return result.count;
+}
+
 export async function setStoredOrderStripeSessionId(
   publicId: string,
   stripeSessionId: string,

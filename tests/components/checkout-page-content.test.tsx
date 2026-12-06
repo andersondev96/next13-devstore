@@ -42,7 +42,7 @@ beforeEach(() => {
     totalPrice: 99.9,
     coupon: null,
     discount: 0,
-    totalWithDiscount: 99.9,
+    totalWithDiscount: 129.8,
     isLoading: false,
     clearCart: vi.fn(),
   } as unknown as ReturnType<typeof useCart>)

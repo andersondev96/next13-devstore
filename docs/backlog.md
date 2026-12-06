@@ -192,7 +192,10 @@
 
 - Existe um campo para inserir o código do cupom na página do carrinho.
 - Cupons inválidos ou expirados exibem mensagem de erro clara.
-- Cupons válidos aplicam o desconto (percentual ou valor fixo) e atualizam o total exibido.
+- Somente códigos promocionais ativos e vinculados a cupons cadastrados no Stripe podem ser aplicados.
+- Os cupons e códigos promocionais do Stripe são sincronizados com o banco; as regras e o desconto final são validados pelo Stripe no checkout.
+- O checkout reutiliza o código promocional existente no Stripe, sem criar um novo cupom.
+- Códigos restritos à primeira compra são recusados para contas com pedidos pagos anteriores, e o mesmo cliente Stripe é reutilizado entre compras.
 - Apenas um cupom pode estar ativo por vez.
 - É possível remover o cupom aplicado.
 

@@ -1,8 +1,10 @@
 "use server";
 
 import { z } from "zod";
+import { getServerSession } from "next-auth/next";
 
 import data from "../products/data.json";
+import { authOptions } from "@/lib/auth";
 import { validateCoupon, type ValidateCouponResult } from "@/lib/coupons";
 
 const applyCouponInputSchema = z.object({
@@ -40,5 +42,21 @@ export async function applyCouponAction(
     return product ? sum + product.price * item.quantity : sum;
   }, 0);
 
-  return validateCoupon(parsed.data.code, subtotal);
+  try {
+    const session = await getServerSession(authOptions);
+    const result = await validateCoupon(
+      parsed.data.code,
+      subtotal,
+      session?.user?.id,
+    );
+    const { stripePromotionCodeId: _stripePromotionCodeId, ...clientResult } =
+      result;
+    return clientResult;
+  } catch (error) {
+    console.error("Não foi possível sincronizar os cupons com o Stripe.", error);
+    return {
+      success: false,
+      message: "Não foi possível validar o cupom. Tente novamente.",
+    };
+  }
 }

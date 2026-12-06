@@ -86,7 +86,7 @@ export function CheckoutPageContent({
   const [orderId, setOrderId] = useState<string | null>(initialOrderId)
 
   const shipping = calculateShipping(totalPrice)
-  const grandTotal = totalWithDiscount + shipping
+  const grandTotal = totalWithDiscount
 
   useEffect(() => {
     if (initialOrderId && !paymentPending) clearCart()

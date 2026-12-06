@@ -79,7 +79,7 @@ function mapPrismaUserToStoredUser(
   if (!userWithAddress) {
     return null;
   }
-  const { address, ...user } = userWithAddress;
+  const { address, stripeCustomerId: _stripeCustomerId, ...user } = userWithAddress;
   return {
     ...user,
     // map `receiptName` from DB to `recipientName` used in UI/tests

@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { saveServerCart } from "@/lib/cart-store";
-import { updateStoredOrderPaymentStatus } from "@/lib/order-store";
+import {
+  updateStoredOrderPaymentStatus,
+  updateStoredOrderStripeTotals,
+} from "@/lib/order-store";
 import { getStripe } from "@/lib/stripe";
+import { syncStripeCoupons } from "@/lib/stripe-coupons";
 
 async function updateOrderFromSession(
   checkoutSession: Stripe.Checkout.Session,
@@ -21,6 +25,25 @@ async function updateOrderFromSession(
   if (updatedOrders === 0) {
     console.error("Pedido Stripe não encontrado para atualização.", publicId);
     return NextResponse.json({ error: "Pedido não encontrado." }, { status: 500 });
+  }
+
+  if (
+    checkoutSession.amount_total !== null &&
+    checkoutSession.amount_total !== undefined &&
+    checkoutSession.total_details?.amount_discount !== undefined
+  ) {
+    const updatedTotals = await updateStoredOrderStripeTotals(
+      publicId,
+      checkoutSession.amount_total / 100,
+      checkoutSession.total_details.amount_discount / 100,
+    );
+    if (updatedTotals === 0) {
+      console.error("Não foi possível atualizar os valores finais do pedido.", publicId);
+      return NextResponse.json(
+        { error: "Não foi possível atualizar os valores do pedido." },
+        { status: 500 },
+      );
+    }
   }
 
   if (paymentStatus === "PAID") {
@@ -69,6 +92,13 @@ export async function POST(request: Request) {
       case "checkout.session.async_payment_failed":
       case "checkout.session.expired":
         response = await updateOrderFromSession(event.data.object, "CANCELED");
+        break;
+      case "coupon.created":
+      case "coupon.updated":
+      case "coupon.deleted":
+      case "promotion_code.created":
+      case "promotion_code.updated":
+        await syncStripeCoupons();
         break;
     }
 

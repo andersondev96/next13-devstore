@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react'
 import { useSession } from 'next-auth/react'
+import { calculateShipping } from '@/lib/shipping'
 
 // Carrinho de convidado: guardado sob uma chave própria (não "cart:items")
 // para nunca ser confundido com o carrinho de um usuário autenticado.
@@ -57,9 +58,9 @@ export interface CartContextType {
   totalPrice: number
   /** Cupom atualmente aplicado, ou null. */
   coupon: AppliedCoupon | null
-  /** Valor do desconto do cupom atual sobre o `totalPrice` (0 se não houver cupom). */
+  /** Valor do desconto do cupom sobre produtos e frete (0 se não houver cupom). */
   discount: number
-  /** `totalPrice - discount`, nunca negativo. */
+  /** `totalPrice + frete - discount`, nunca negativo. */
   totalWithDiscount: number
   isLoading: boolean
   getQuantityInCart: (productId: number, size?: string) => number
@@ -84,15 +85,20 @@ function lineKey(productId: number, size?: string) {
   return `${productId}::${size ?? ''}`
 }
 
-function calculateDiscount(totalPrice: number, coupon: AppliedCoupon | null) {
+function calculateDiscount(
+  totalPrice: number,
+  shipping: number,
+  coupon: AppliedCoupon | null,
+) {
   if (!coupon) return 0
 
+  const discountableSubtotal = totalPrice + shipping
   const discount =
     coupon.type === 'percentage'
-      ? (totalPrice * coupon.value) / 100
+      ? (discountableSubtotal * coupon.value) / 100
       : coupon.value
 
-  return Math.min(discount, totalPrice)
+  return Math.min(discount, discountableSubtotal)
 }
 
 function readGuestCart(): GuestCartData {
@@ -392,8 +398,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (sum, item) => sum + item.quantity * item.price,
     0,
   )
-  const discount = calculateDiscount(totalPrice, coupon)
-  const totalWithDiscount = Math.max(totalPrice - discount, 0)
+  const shipping = calculateShipping(totalPrice)
+  const discount = calculateDiscount(totalPrice, shipping, coupon)
+  const totalWithDiscount = Math.max(totalPrice + shipping - discount, 0)
 
   const value = useMemo<CartContextType>(
     () => ({
