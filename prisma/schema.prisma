@@ -94,13 +94,14 @@ model Category {
 }
 
 model Product {
-  id          String  @id @default(uuid())
-  externalId  Int     @unique @default(autoincrement())
-  title       String
-  slug        String  @unique
-  price       Decimal @db.Decimal(10, 2)
-  description String
-  featured    Boolean @default(false)
+  id              String  @id @default(uuid())
+  externalId      Int     @unique @default(autoincrement())
+  stripeProductId String? @unique
+  title           String
+  slug            String  @unique
+  price           Decimal @db.Decimal(10, 2)
+  description     String
+  featured        Boolean @default(false)
   discontinued Boolean @default(false)
   rating      Float   @default(0)
   ratingCount Int     @default(0)

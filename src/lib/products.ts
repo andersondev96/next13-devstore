@@ -29,6 +29,17 @@ export interface ProductQuantityResult {
   quantity: number;
 }
 
+export interface CheckoutProduct {
+  id: number;
+  title: string;
+  description: string;
+  price: number;
+  image: string;
+  stock: number;
+  discontinued: boolean;
+  stripeProductId: string | null;
+}
+
 const IS_TEST = process.env.NODE_ENV === "test";
 let catalogSeedPromise: Promise<void> | null = null;
 
@@ -91,6 +102,19 @@ function productRecordToApi(product: ProductRecord): Product {
     stock: product.variants.reduce((total, variant) => total + variant.stock, 0),
     sizes: sizes.length > 0 ? sizes : undefined,
     category: product.category.slug,
+  };
+}
+
+function productRecordToCheckout(product: ProductRecord): CheckoutProduct {
+  return {
+    id: product.externalId,
+    title: product.title,
+    description: product.description,
+    price: Number(product.price),
+    image: product.images[0]?.url ?? "/icon.png",
+    stock: product.variants.reduce((total, variant) => total + variant.stock, 0),
+    discontinued: product.discontinued,
+    stripeProductId: product.stripeProductId,
   };
 }
 
@@ -295,6 +319,35 @@ export async function listProducts(
     totalPages,
     total,
   };
+}
+
+export async function getProductsForCheckout(
+  externalIds: number[],
+): Promise<CheckoutProduct[]> {
+  if (externalIds.length === 0) return [];
+
+  if (IS_TEST) {
+    return legacyData.products
+      .filter((product) => externalIds.includes(product.id))
+      .map((product) => ({
+        id: product.id,
+        title: product.title,
+        description: product.description,
+        price: product.price,
+        image: product.image,
+        stock: product.stock,
+        discontinued: false,
+        stripeProductId: null,
+      }));
+  }
+
+  await ensureCatalogSeeded();
+  const products = await prisma.product.findMany({
+    where: { externalId: { in: externalIds } },
+    include: productInclude,
+  });
+
+  return products.map(productRecordToCheckout);
 }
 
 async function getProductByExternalId(externalId: number) {

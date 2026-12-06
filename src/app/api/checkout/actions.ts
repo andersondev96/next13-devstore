@@ -5,7 +5,6 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { findUserById } from "@/lib/users";
 import type Stripe from "stripe";
-import data from "../products/data.json";
 import { validateCoupon } from "@/lib/coupons";
 import {
   createStoredOrder,
@@ -13,6 +12,11 @@ import {
 } from "@/lib/order-store";
 import { prisma } from "@/lib/prisma";
 import { getAppUrl, getStripe } from "@/lib/stripe";
+import { getProductsForCheckout } from "@/lib/products";
+import {
+  StripeCatalogSyncError,
+  syncStripeProductLinks,
+} from "@/lib/stripe-products";
 import { isInstallmentsAvailable } from "@/lib/installments";
 import { calculateShipping } from "@/lib/shipping";
 
@@ -74,11 +78,15 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     }
   }
 
+  const products = await getProductsForCheckout([
+    ...new Set(parsed.data.items.map((item) => item.productId)),
+  ]);
+  const productsById = new Map(products.map((product) => [product.id, product]));
   let subtotal = 0;
   const quantitiesByProduct = new Map<number, number>();
   for (const item of parsed.data.items) {
-    const product = data.products.find((candidate) => candidate.id === item.productId);
-    if (!product || product.stock <= 0) {
+    const product = productsById.get(item.productId);
+    if (!product || product.discontinued || product.stock <= 0) {
       return { success: false, message: "Um dos itens não está mais disponível." };
     }
     quantitiesByProduct.set(
@@ -89,7 +97,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
   }
 
   for (const [productId, quantity] of quantitiesByProduct) {
-    const product = data.products.find((candidate) => candidate.id === productId);
+    const product = productsById.get(productId);
     if (!product || quantity > product.stock) {
       return { success: false, message: "Um dos itens excedeu o estoque disponível." };
     }
@@ -184,6 +192,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
   try {
     const stripe = getStripe();
     const appUrl = getAppUrl();
+    const stripeProductIds = await syncStripeProductLinks();
     const stripeCoupon = discount > 0
       ? await stripe.coupons.create({
           amount_off: Math.round(discount * 100),
@@ -210,18 +219,19 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
       customer_email: user.email,
       line_items: [
         ...parsed.data.items.map((item) => {
-          const product = data.products.find((candidate) => candidate.id === item.productId);
+          const product = productsById.get(item.productId);
           if (!product) throw new Error("PRODUCT_NOT_FOUND");
+          const stripeProductId = stripeProductIds.get(product.id);
+          if (!stripeProductId) throw new Error("STRIPE_PRODUCT_NOT_FOUND");
 
           return {
             price_data: {
               currency: "brl",
-              product_data: {
-                name: `${product.title}${item.size ? ` — ${item.size}` : ""}`,
-              },
+              product: stripeProductId,
               unit_amount: Math.round(product.price * 100),
             },
             quantity: item.quantity,
+            ...(item.size ? { metadata: { size: item.size } } : {}),
           };
         }),
         ...(shipping > 0
@@ -268,6 +278,12 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
       console.error("Não foi possível cancelar o pedido após falha ao criar a sessão Stripe.", orderId);
     }
     console.error("Não foi possível criar a sessão de pagamento no Stripe.", error);
+    if (error instanceof StripeCatalogSyncError) {
+      return {
+        success: false,
+        message: error.message,
+      };
+    }
     return {
       success: false,
       message: "Não foi possível iniciar o pagamento. Tente novamente.",

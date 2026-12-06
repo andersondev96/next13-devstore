@@ -85,6 +85,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     return order;
   }
 
+  const storedItems: StoredOrderItem[] = [];
   await prisma.$transaction(async (tx: any) => {
     const order = await tx.order.create({
       data: {
@@ -104,7 +105,10 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     for (const item of input.items) {
       const product = await tx.product.findUnique({
         where: { externalId: item.productId },
-        include: { variants: true },
+        include: {
+          variants: true,
+          images: { orderBy: { position: "asc" } },
+        },
       });
       if (!product) throw new Error("PRODUCT_NOT_FOUND");
 
@@ -123,14 +127,22 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
         });
       }
 
-      const legacyProduct = data.products.find((candidate) => candidate.id === item.productId);
       await tx.orderItem.create({
         data: {
           orderId: order.id,
           productVariantId: variant.id,
           quantity: item.quantity,
-          priceAtPurchase: legacyProduct?.price ?? input.total,
+          priceAtPurchase: product.price,
         },
+      });
+      storedItems.push({
+        name: product.title,
+        image: product.images[0]?.url ?? "/lumen-mark.svg",
+        slug: product.slug,
+        quantity: item.quantity,
+        price: Number(product.price),
+        hasReview: false,
+        size: item.size,
       });
     }
   });
@@ -140,18 +152,7 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     date: new Date().toISOString(),
     status: "Processando",
     reviewEligible: input.paymentStatus === "PAID" || input.paymentStatus === undefined,
-    items: input.items.map((item) => {
-      const product = data.products.find((candidate) => candidate.id === item.productId);
-      return {
-        name: product?.title ?? "Produto",
-        image: product?.image ?? "/lumen-mark.svg",
-        slug: product?.slug ?? "",
-        quantity: item.quantity,
-        price: product?.price ?? 0,
-        hasReview: false,
-        size: item.size,
-      };
-    }),
+    items: storedItems,
     total: input.total,
     address: input.address,
     payment: input.payment,
