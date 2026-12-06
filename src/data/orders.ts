@@ -1,4 +1,4 @@
-import { getOrdersByUserId as getOrdersFromStore, getStoredOrders, type StoredOrder } from "@/lib/order-store";
+import { getOrdersByUserId as getOrdersFromStore, type StoredOrder } from "@/lib/order-store";
 
 export type OrderItem = StoredOrder["items"][number];
 export type Order = StoredOrder;

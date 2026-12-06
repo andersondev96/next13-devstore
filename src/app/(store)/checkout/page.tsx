@@ -55,6 +55,11 @@ export default async function CheckoutPage({
           throw new Error('O pedido associado ao pagamento Stripe não foi encontrado.')
         }
         saveServerCart(session.user.id, { items: [], coupon: null })
+      } else if (checkoutSession.status === 'expired') {
+        const updatedOrders = await updateStoredOrderPaymentStatus(initialOrderId, 'CANCELED')
+        if (updatedOrders === 0) {
+          throw new Error('O pedido associado à sessão Stripe expirada não foi encontrado.')
+        }
       } else {
         paymentPending = checkoutSession.status === 'complete'
       }

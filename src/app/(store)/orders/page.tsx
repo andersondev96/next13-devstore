@@ -22,9 +22,8 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 
 const statusStyles = {
   Processando: 'border-amber-400/20 bg-amber-400/10 text-amber-200',
-  Enviado: 'border-sky-400/20 bg-sky-400/10 text-sky-200',
-  Entregue: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200',
-  Cancelado: 'border-rose-400/20 bg-rose-400/10 text-rose-200',
+  Confirmada: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200',
+  Cancelada: 'border-rose-400/20 bg-rose-400/10 text-rose-200',
 }
 
 function formatItemCount(items: OrderItem[]) {
@@ -35,6 +34,7 @@ function formatItemCount(items: OrderItem[]) {
 export default async function OrdersPage() {
   const session = await getServerSession(authOptions)
   const orders = session?.user?.id ? await getOrdersByUserId(session.user.id) : []
+  const activeOrders = orders.filter((order) => order.status !== 'Cancelada')
 
   return (
     <div className="space-y-8">
@@ -52,7 +52,7 @@ export default async function OrdersPage() {
         />
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-slate-950/40 px-4 py-2 text-sm text-slate-300">
           <PackageCheck className="h-4 w-4 text-brand-300" aria-hidden="true" />
-          {orders.length} pedidos
+          {activeOrders.length} pedidos
         </div>
       </div>
 
@@ -61,7 +61,7 @@ export default async function OrdersPage() {
           <ShoppingBag className="h-10 w-10 text-slate-600" aria-hidden="true" />
           <h2 className="mt-4 text-lg font-semibold text-white">Você ainda não fez nenhum pedido</h2>
           <p className="mt-2 max-w-md text-sm text-slate-400">
-            Seus pedidos aparecerão aqui somente após a confirmação completa do checkout.
+            Os pedidos vinculados à sua conta aparecerão aqui para acompanhamento.
           </p>
           <Link href="/" className="mt-5 rounded-full bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400">
             Explorar produtos

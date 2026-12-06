@@ -28,6 +28,12 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
 })
 
+const orderStatusStyles = {
+  Processando: 'border-amber-400/20 bg-amber-400/10 text-amber-200',
+  Confirmada: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200',
+  Cancelada: 'border-rose-400/20 bg-rose-400/10 text-rose-200',
+}
+
 interface AccountPageProps {
   // Preenchido automaticamente pelo middleware quando o usuário é
   // redirecionado para cá a partir de uma rota protegida (ex: /checkout).
@@ -106,6 +112,8 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   }
 
   const orders = await getOrdersByUserId(session.user.id)
+  const activeOrders = orders.filter((order) => order.status !== 'Cancelada')
+  const recentOrders = orders.slice(0, 3)
   const accountUser = await findUserById(session.user.id)
 
   const publicAccountUser = accountUser
@@ -148,7 +156,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
               Pedidos
             </p>
             <p className="mt-1 text-2xl font-semibold text-white">
-              {orders.length}
+              {activeOrders.length}
             </p>
           </div>
         </div>
@@ -183,9 +191,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           </Link>
         </div>
 
-        {orders.length > 0 ? (
+        {recentOrders.length > 0 ? (
           <div className="grid gap-4">
-            {orders.map((order) => (
+            {recentOrders.map((order) => (
               <Card key={order.id} className="p-6 sm:p-8">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1.5">
@@ -197,7 +205,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                     </p>
                   </div>
                   <div className="space-y-1.5 text-left sm:text-right">
-                    <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-400">
+                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusStyles[order.status]}`}>
                       {order.status}
                     </span>
                     <p className="text-sm text-slate-300">

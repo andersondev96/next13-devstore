@@ -1,12 +1,8 @@
 import "server-only";
 import data from "@/app/api/products/data.json";
 import { prisma } from "@/lib/prisma";
-
-export type StoredOrderStatus =
-  | "Processando"
-  | "Enviado"
-  | "Entregue"
-  | "Cancelado";
+import { getStripe } from "@/lib/stripe";
+import { toStoredOrderStatus, type StoredOrderStatus } from "@/lib/order-status";
 
 export interface StoredOrderItem {
   name: string;
@@ -71,7 +67,10 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
     const order: StoredOrder = {
       id: input.publicId,
       date: new Date().toISOString(),
-      status: input.paymentStatus === "CANCELED" ? "Cancelado" : "Processando",
+      status: toStoredOrderStatus(
+        input.paymentStatus ?? "PAID",
+        input.paymentMethod,
+      ),
       reviewEligible: input.paymentStatus === "PAID" || input.paymentStatus === undefined,
       items,
       total: input.total,
@@ -150,7 +149,10 @@ export async function createStoredOrder(input: CreateOrderInput): Promise<Stored
   return {
     id: input.publicId,
     date: new Date().toISOString(),
-    status: "Processando",
+    status: toStoredOrderStatus(
+      input.paymentStatus ?? "PAID",
+      input.paymentMethod,
+    ),
     reviewEligible: input.paymentStatus === "PAID" || input.paymentStatus === undefined,
     items: storedItems,
     total: input.total,
@@ -176,11 +178,16 @@ export async function updateStoredOrderPaymentStatus(
           updated += 1;
           return {
             ...order,
-            status: paymentStatus === "PAID" ? "Processando" : "Cancelado",
+            status: toStoredOrderStatus(
+              paymentStatus,
+              order.payment.split(" — ")[0],
+            ),
             reviewEligible: paymentStatus === "PAID",
-            payment: paymentStatus === "PAID"
-              ? "Stripe — pagamento confirmado"
-              : "Stripe — pagamento cancelado",
+            payment: `${order.payment.split(" — ")[0]} — ${
+              paymentStatus === "PAID"
+                ? "pagamento confirmado pelo Stripe"
+                : "pagamento cancelado pelo Stripe"
+            }`,
           };
         }),
       );
@@ -197,6 +204,21 @@ export async function updateStoredOrderPaymentStatus(
           ? "Pagamento confirmado pelo Stripe"
           : "Pagamento cancelado pelo Stripe",
     },
+  });
+  return result.count;
+}
+
+export async function setStoredOrderStripeSessionId(
+  publicId: string,
+  stripeSessionId: string,
+): Promise<number> {
+  if (IS_TEST) {
+    return 1;
+  }
+
+  const result = await prisma.order.updateMany({
+    where: { publicId },
+    data: { stripeSessionId },
   });
   return result.count;
 }
@@ -231,18 +253,10 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
   });
 
   return (orders as any[]).map((order) => {
-    const statusMap: Record<string, StoredOrderStatus> = {
-      PENDING: "Processando",
-      PAID: "Processando",
-      SHIPPED: "Enviado",
-      DELIVERED: "Entregue",
-      CANCELED: "Cancelado",
-    };
-
     return {
       id: order.publicId,
       date: order.createdAt.toISOString(),
-      status: statusMap[order.status] ?? "Processando",
+      status: toStoredOrderStatus(order.status, order.paymentMethod),
       reviewEligible: ["PAID", "SHIPPED", "DELIVERED"].includes(order.status),
       items: order.orderItems.map((item: any) => {
         const product = item.productVariant.product;
@@ -268,5 +282,48 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
 
 export async function getOrdersByUserId(userId: string): Promise<StoredOrder[]> {
   if (!userId) return [];
+
+  if (!IS_TEST) {
+    const orders = await prisma.order.findMany({
+      where: { userId },
+      select: {
+        publicId: true,
+        stripeSessionId: true,
+      },
+    });
+    const ordersWithStripeSession = orders.flatMap((order) =>
+      order.stripeSessionId
+        ? [{ ...order, stripeSessionId: order.stripeSessionId }]
+        : [],
+    );
+
+    if (ordersWithStripeSession.length > 0) {
+      const stripe = getStripe();
+      await Promise.all(
+        ordersWithStripeSession.map(async (order) => {
+          const checkoutSession = await stripe.checkout.sessions.retrieve(
+            order.stripeSessionId,
+          );
+          if (
+            checkoutSession.metadata?.publicId !== order.publicId ||
+            checkoutSession.metadata?.userId !== userId
+          ) {
+            throw new Error("A sessão Stripe não corresponde ao pedido.");
+          }
+
+          const paymentStatus =
+            checkoutSession.payment_status === "paid"
+              ? "PAID"
+              : checkoutSession.status === "expired"
+                ? "CANCELED"
+                : null;
+          if (paymentStatus) {
+            await updateStoredOrderPaymentStatus(order.publicId, paymentStatus);
+          }
+        }),
+      );
+    }
+  }
+
   return getStoredOrders(userId);
 }

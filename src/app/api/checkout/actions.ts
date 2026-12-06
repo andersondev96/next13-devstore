@@ -8,6 +8,7 @@ import type Stripe from "stripe";
 import { validateCoupon } from "@/lib/coupons";
 import {
   createStoredOrder,
+  setStoredOrderStripeSessionId,
   updateStoredOrderPaymentStatus,
 } from "@/lib/order-store";
 import { prisma } from "@/lib/prisma";
@@ -188,7 +189,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
     throw error;
   }
 
-  let checkoutSession: Stripe.Checkout.Session;
+  let checkoutSession: Stripe.Checkout.Session | null = null;
   try {
     const stripe = getStripe();
     const appUrl = getAppUrl();
@@ -272,7 +273,19 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
       success_url: `${appUrl}/checkout?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appUrl}/checkout?cancelled=1`,
     });
+
+    const linkedOrders = await setStoredOrderStripeSessionId(orderId, checkoutSession.id);
+    if (linkedOrders === 0) {
+      throw new Error("Não foi possível vincular a sessão Stripe ao pedido.");
+    }
   } catch (error) {
+    if (checkoutSession?.status === "open") {
+      try {
+        await getStripe().checkout.sessions.expire(checkoutSession.id);
+      } catch (expirationError) {
+        console.error("Não foi possível encerrar a sessão Stripe sem pedido vinculado.", expirationError);
+      }
+    }
     const updatedOrders = await updateStoredOrderPaymentStatus(orderId, "CANCELED");
     if (updatedOrders === 0) {
       console.error("Não foi possível cancelar o pedido após falha ao criar a sessão Stripe.", orderId);
@@ -289,7 +302,7 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
       message: "Não foi possível iniciar o pagamento. Tente novamente.",
     };
   }
-  if (!checkoutSession.url) {
+  if (!checkoutSession?.url) {
     const updatedOrders = await updateStoredOrderPaymentStatus(orderId, "CANCELED");
     if (updatedOrders === 0) {
       console.error("Não foi possível cancelar o pedido sem URL de checkout.", orderId);
