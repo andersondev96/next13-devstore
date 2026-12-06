@@ -4,6 +4,7 @@ import { api } from '@/data/api'
 import { Star } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
+import { Skeleton } from '@/components/skeleton'
 
 interface Review {
     id: number
@@ -138,7 +139,22 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
             )}
 
             <div className="space-y-6">
-                {isLoading && <p className="text-slate-400">Carregando avaliações...</p>}
+                {isLoading && (
+                    <div
+                        role="status"
+                        aria-label="Carregando avaliações"
+                        className="space-y-6"
+                    >
+                        <span className="sr-only">Carregando avaliações...</span>
+                        {[0, 1].map((item) => (
+                            <div key={item} className="space-y-3 border-b border-white/10 pb-6" aria-hidden="true">
+                                <Skeleton className="h-5 w-48" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-2/3" />
+                            </div>
+                        ))}
+                    </div>
+                )}
                 {error && <p className="text-red-400">{error}</p>}
                 {!isLoading && !error && (
                     <>

@@ -41,10 +41,10 @@ export const ProductCard = memo(function ProductCard({
             )}
             <Image
                 src={product.image}
-                className="h-full w-full transform-gpu object-cover transition-transform duration-300 group-hover:scale-105"
+                className="aspect-square w-full transform-gpu object-cover transition-transform duration-300 group-hover:scale-105"
                 width={480}
                 height={480}
-                quality={100}
+                quality={75}
                 loading={isAboveFold ? 'eager' : 'lazy'}
                 alt={product.title}
             />

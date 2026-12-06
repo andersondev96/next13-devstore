@@ -239,6 +239,18 @@ export async function getProductRecordBySlug(
   });
 }
 
+export async function getProductIdentityBySlug(
+  slug: string,
+): Promise<{ id: string; externalId: number } | null> {
+  if (IS_TEST) return null;
+
+  await ensureCatalogSeeded();
+  return prisma.product.findUnique({
+    where: { slug },
+    select: { id: true, externalId: true },
+  });
+}
+
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   if (IS_TEST) {
     const product = legacyData.products.find((item) => item.slug === slug);

@@ -1,7 +1,8 @@
-import { api } from '@/data/api'
 import { Product } from '@/data/types/products'
 import { Metadata } from 'next'
+import { unstable_cache as unstableCache } from 'next/cache'
 import { notFound } from 'next/navigation'
+import { getProductBySlug } from '@/lib/products'
 import { ProductReviews } from './product-reviews.client'
 import { ProductPageContent } from './product-page-content-client'
 
@@ -11,23 +12,15 @@ interface ProductProps {
   }>
 }
 
+const getCachedProduct = unstableCache(
+  (slug: string) => getProductBySlug(slug),
+  ['product-by-slug'],
+  { revalidate: 60 * 60 },
+)
+
 async function getProduct(slug: string): Promise<Product> {
-  const response = await api(`/products/${slug}`, {
-    next: {
-      revalidate: 60 * 60,
-    },
-  })
-
-  if (response.status === 404) {
-    notFound()
-  }
-
-  if (!response.ok) {
-    throw new Error(`Não foi possível carregar o produto (${response.status}).`)
-  }
-
-  const product = await response.json()
-
+  const product = await getCachedProduct(slug)
+  if (!product) notFound()
   return product
 }
 

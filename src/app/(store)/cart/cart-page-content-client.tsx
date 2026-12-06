@@ -15,6 +15,7 @@ import {
     amountUntilFreeShipping,
     calculateShipping,
 } from '@/lib/shipping'
+import { CartLoading } from './cart-loading'
 
 function formatBRL(value: number) {
     return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -149,11 +150,7 @@ export function CartPageContent() {
     }, [itemToRemove])
 
     if (isLoading) {
-        return (
-            <div className="flex h-[60vh] items-center justify-center">
-                <p className="text-slate-400">Carregando carrinho...</p>
-            </div>
-        )
+        return <CartLoading />
     }
 
     if (items.length === 0) {

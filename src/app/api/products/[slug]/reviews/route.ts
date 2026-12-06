@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getProductRecordBySlug } from "@/lib/products";
+import { getProductIdentityBySlug } from "@/lib/products";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -37,52 +37,52 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  const product = await getProductRecordBySlug(slug);
+  const [product, session] = await Promise.all([
+    getProductIdentityBySlug(slug),
+    auth(),
+  ]);
 
   if (!product) {
     return Response.json({ message: "Product not found." }, { status: 404 });
   }
 
-  const reviews = await prisma.review.findMany({
-    where: { productId: product.id },
-    include: { user: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const session = await auth();
   const userId = session?.user?.id;
-  let canReview = false;
-  let existingReview = null;
-
-  if (userId) {
-    const eligibleOrder = await prisma.order.findFirst({
-      where: {
-        userId,
-        status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
-        orderItems: {
-          some: {
-            productVariant: {
-              productId: product.id,
+  const [reviews, eligibleOrder, existingReviewRecord] = await Promise.all([
+    prisma.review.findMany({
+      where: { productId: product.id },
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    userId
+      ? prisma.order.findFirst({
+          where: {
+            userId,
+            status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+            orderItems: {
+              some: {
+                productVariant: {
+                  productId: product.id,
+                },
+              },
             },
           },
-        },
-      },
-      select: { id: true },
-    });
-    canReview = Boolean(eligibleOrder);
-
-    const review = await prisma.review.findFirst({
-      where: {
-        productId: product.id,
-        userId,
-      },
-      include: { user: { select: { name: true } } },
-    });
-    existingReview = review
-      ? mapReview(review, product.externalId)
-      : null;
-    if (existingReview) canReview = false;
-  }
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    userId
+      ? prisma.review.findFirst({
+          where: {
+            productId: product.id,
+            userId,
+          },
+          include: { user: { select: { name: true } } },
+        })
+      : Promise.resolve(null),
+  ]);
+  const existingReview = existingReviewRecord
+    ? mapReview(existingReviewRecord, product.externalId)
+    : null;
+  const canReview = Boolean(eligibleOrder && !existingReview);
 
   return Response.json({
     reviews: reviews.map((review) => mapReview(review, product.externalId)),
@@ -95,9 +95,11 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  const session = await auth();
   const { slug } = await params;
-  const product = await getProductRecordBySlug(slug);
+  const [session, product] = await Promise.all([
+    auth(),
+    getProductIdentityBySlug(slug),
+  ]);
 
   if (!product) {
     return Response.json({ message: "Product not found." }, { status: 404 });
