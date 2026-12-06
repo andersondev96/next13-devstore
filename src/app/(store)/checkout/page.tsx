@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import Stripe from 'stripe'
 import { authOptions } from '@/lib/auth'
@@ -23,7 +24,11 @@ export default async function CheckoutPage({
   searchParams: Promise<CheckoutSearchParams>
 }) {
   const session = await getServerSession(authOptions)
-  const user = session?.user?.id ? await findUserById(session.user.id) : null
+  if (!session?.user?.id) {
+    redirect('/account?callbackUrl=%2Fcart')
+  }
+
+  const user = await findUserById(session.user.id)
   const addresses: StoredAddress[] = user?.addresses ?? []
   const params = await searchParams
   let initialOrderId: string | null = null
