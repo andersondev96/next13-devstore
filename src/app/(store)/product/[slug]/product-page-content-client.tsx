@@ -37,6 +37,7 @@ export function ProductPageContent({ product, children }: ProductPageContentProp
                             alt={product.title}
                             fill
                             quality={100}
+                            loading="eager"
                             sizes="(min-width: 1024px) 60vw, 100vw"
                             className="object-contain"
                         />

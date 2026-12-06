@@ -10,9 +10,13 @@ import { WishlistButton } from '@/components/wishlist-button'
 
 interface ProductCardProps {
     product: Product
+    isAboveFold: boolean
 }
 
-export const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({
+    product,
+    isAboveFold,
+}: ProductCardProps) {
     const { items } = useCart()
     const quantityInCart = items.find((item) => item.productId === product.id)?.quantity ?? 0
     const displayStock = Math.max(product.stock - quantityInCart, 0)
@@ -41,6 +45,7 @@ export const ProductCard = memo(function ProductCard({ product }: ProductCardPro
                 width={480}
                 height={480}
                 quality={100}
+                loading={isAboveFold ? 'eager' : 'lazy'}
                 alt={product.title}
             />
 

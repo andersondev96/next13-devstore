@@ -28,7 +28,7 @@ export default async function RootLayout({
   const session = await getServerSession(authOptions)
 
   return (
-    <html lang="pt" suppressHydrationWarning>
+    <html lang="pt" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="bg-slate-950 text-slate-50 antialiased">
         <Providers session={session}>{children}</Providers>
         <Toaster richColors />
