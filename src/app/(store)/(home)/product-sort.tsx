@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ChangeEvent } from 'react'
+import { ChangeEvent, useTransition } from 'react'
+import { LoadingSpinner } from '@/components/loading-spinner'
+import { requestNavigationLoading } from '@/app/navigation-loading'
 
 const sortOptions = [
     { value: 'relevancia', label: 'Relevância' },
@@ -17,6 +19,7 @@ interface ProductSortProps {
 export function ProductSort({ basePath = '/' }: ProductSortProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
+    const [isPending, startTransition] = useTransition()
 
     function handleSortChange(event: ChangeEvent<HTMLSelectElement>) {
         const sort = event.target.value
@@ -27,11 +30,12 @@ export function ProductSort({ basePath = '/' }: ProductSortProps) {
 
         params.delete('page') // toda nova ordenação reinicia a paginação
 
-        router.push(`${basePath}?${params.toString()}`)
+        requestNavigationLoading()
+        startTransition(() => router.push(`${basePath}?${params.toString()}`))
     }
 
     return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" aria-busy={isPending}>
             <label htmlFor="sort" className="text-sm text-zinc-400">
                 Ordenar por
             </label>
@@ -40,6 +44,7 @@ export function ProductSort({ basePath = '/' }: ProductSortProps) {
                 name="sort"
                 value={searchParams.get('sort') ?? 'relevancia'}
                 onChange={handleSortChange}
+                disabled={isPending}
                 className="rounded-md border-gray-600 bg-slate-800 p-2 text-sm text-white"
             >
                 {sortOptions.map((option) => (
@@ -48,6 +53,7 @@ export function ProductSort({ basePath = '/' }: ProductSortProps) {
                     </option>
                 ))}
             </select>
+            {isPending && <LoadingSpinner className="h-4 w-4 text-cyan-300" />}
         </div>
     )
 }

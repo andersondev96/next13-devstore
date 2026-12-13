@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/components/button'
 import { ComponentProps, useTransition } from 'react'
 import { twMerge } from 'tailwind-merge'
 import { toast } from 'sonner'
+import { LoadingSpinner } from './loading-spinner'
 
 interface AddToCartButtonProps extends ComponentProps<'button'> {
   productId: number
@@ -85,7 +86,7 @@ export function AddToCartButton({
       {unavailable
         ? 'Produto indisponível'
         : isPending
-        ? 'Adicionando...'
+        ? <><LoadingSpinner className="h-4 w-4" /> Adicionando...</>
         : isOutOfStock
           ? 'Fora de estoque'
         : idleLabel}

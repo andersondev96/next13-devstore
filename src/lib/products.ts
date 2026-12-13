@@ -1,7 +1,6 @@
 import legacyData from "@/app/api/products/data.json";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "../../generated/prisma/client";
-import type { Size as PrismaSize } from "../../generated/prisma/enums";
 import type { Product } from "@/data/types/product";
 
 type LegacyProduct = (typeof legacyData.products)[number];
@@ -41,7 +40,6 @@ export interface CheckoutProduct {
 }
 
 const IS_TEST = process.env.NODE_ENV === "test";
-let catalogSeedPromise: Promise<void> | null = null;
 
 const productInclude = {
   category: true,
@@ -49,8 +47,22 @@ const productInclude = {
   variants: true,
 } satisfies Prisma.ProductInclude;
 
+const productListInclude = {
+  category: { select: { slug: true } },
+  images: {
+    select: { url: true },
+    orderBy: { position: "asc" as const },
+    take: 1,
+  },
+  variants: { select: { size: true, stock: true } },
+} satisfies Prisma.ProductInclude;
+
 type ProductRecord = Prisma.ProductGetPayload<{
   include: typeof productInclude;
+}>;
+
+type ProductListRecord = Prisma.ProductGetPayload<{
+  include: typeof productListInclude;
 }>;
 
 function normalizeString(value: string) {
@@ -105,6 +117,30 @@ function productRecordToApi(product: ProductRecord): Product {
   };
 }
 
+function productListRecordToApi(product: ProductListRecord): Product {
+  const sizes = product.variants
+    .filter((variant) => variant.size !== null)
+    .map((variant) => sizeLabel(variant.size!));
+
+  return {
+    id: product.externalId,
+    title: product.title,
+    slug: product.slug,
+    price: Number(product.price),
+    image: product.images[0]?.url ?? "/icon.png",
+    description: product.description,
+    featured: product.featured,
+    discontinued: product.discontinued,
+    rating: {
+      rate: product.rating,
+      count: product.ratingCount,
+    },
+    stock: product.variants.reduce((total, variant) => total + variant.stock, 0),
+    sizes: sizes.length > 0 ? sizes : undefined,
+    category: product.category.slug,
+  };
+}
+
 function productRecordToCheckout(product: ProductRecord): CheckoutProduct {
   return {
     id: product.externalId,
@@ -118,121 +154,11 @@ function productRecordToCheckout(product: ProductRecord): CheckoutProduct {
   };
 }
 
-const sizeMap: Record<string, PrismaSize> = {
-  "34": "S34",
-  "35": "S35",
-  "36": "S36",
-  "37": "S37",
-  "38": "S38",
-  "39": "S39",
-  "40": "S40",
-  "41": "S41",
-  "42": "S42",
-  "43": "S43",
-  "44": "S44",
-  "45": "S45",
-  "46": "S46",
-  "47": "S47",
-  "48": "S48",
-  PP: "PP",
-  P: "P",
-  M: "M",
-  G: "G",
-  GG: "GG",
-  XG: "XG",
-};
-
-async function seedCatalog() {
-  if (IS_TEST) return;
-
-  const existingProducts = await prisma.product.count();
-  if (existingProducts > 0) return;
-
-  await prisma.$transaction(async (tx) => {
-    if ((await tx.product.count()) > 0) return;
-
-    for (const legacyProduct of legacyData.products) {
-      const category = await tx.category.upsert({
-        where: { slug: legacyProduct.category },
-        update: { name: legacyProduct.category },
-        create: {
-          name: legacyProduct.category,
-          slug: legacyProduct.category,
-        },
-      });
-
-      const product = await tx.product.upsert({
-        where: { externalId: legacyProduct.id },
-        update: {
-          title: legacyProduct.title,
-          slug: legacyProduct.slug,
-          price: legacyProduct.price,
-          description: legacyProduct.description,
-          featured: legacyProduct.featured,
-          discontinued: false,
-          rating: legacyProduct.rating.rate,
-          ratingCount: legacyProduct.rating.count,
-          categoryId: category.id,
-        },
-        create: {
-          externalId: legacyProduct.id,
-          title: legacyProduct.title,
-          slug: legacyProduct.slug,
-          price: legacyProduct.price,
-          description: legacyProduct.description,
-          featured: legacyProduct.featured,
-          rating: legacyProduct.rating.rate,
-          ratingCount: legacyProduct.rating.count,
-          categoryId: category.id,
-        },
-      });
-
-      await tx.productImage.deleteMany({ where: { productId: product.id } });
-      await tx.productImage.create({
-        data: { productId: product.id, url: legacyProduct.image, position: 0 },
-      });
-
-      await tx.productVariant.deleteMany({ where: { productId: product.id } });
-
-      const sizes = legacyProduct.sizes ?? [null];
-      const baseStock = Math.floor(legacyProduct.stock / sizes.length);
-      const remainderStock = legacyProduct.stock % sizes.length;
-
-      for (const [index, size] of sizes.entries()) {
-        const databaseSize = size ? sizeMap[size] : null;
-
-        await tx.productVariant.create({
-          data: {
-            productId: product.id,
-            size: databaseSize,
-            stock: baseStock + (index < remainderStock ? 1 : 0),
-            sku: `legacy-${legacyProduct.id}-${size ?? "unique"}`,
-          },
-        });
-      }
-    }
-  });
-}
-
-export async function ensureCatalogSeeded() {
-  if (IS_TEST) return;
-
-  if (!catalogSeedPromise) {
-    catalogSeedPromise = seedCatalog().catch((error) => {
-      catalogSeedPromise = null;
-      throw error;
-    });
-  }
-
-  await catalogSeedPromise;
-}
-
 export async function getProductRecordBySlug(
   slug: string,
 ): Promise<ProductRecord | null> {
   if (IS_TEST) return null;
 
-  await ensureCatalogSeeded();
   return prisma.product.findUnique({
     where: { slug },
     include: productInclude,
@@ -244,7 +170,6 @@ export async function getProductIdentityBySlug(
 ): Promise<{ id: string; externalId: number } | null> {
   if (IS_TEST) return null;
 
-  await ensureCatalogSeeded();
   return prisma.product.findUnique({
     where: { slug },
     select: { id: true, externalId: true },
@@ -266,7 +191,6 @@ export async function listFeaturedProducts(): Promise<Product[]> {
     return legacyData.products.filter((product) => product.featured).map(legacyProductToApi);
   }
 
-  await ensureCatalogSeeded();
   const products = await prisma.product.findMany({
     where: { featured: true },
     include: productInclude,
@@ -278,38 +202,78 @@ export async function listFeaturedProducts(): Promise<Product[]> {
 export async function listProducts(
   options: ProductListOptions,
 ): Promise<ProductListResult> {
-  let products: Product[];
-
   if (IS_TEST) {
-    products = legacyData.products.map(legacyProductToApi);
-  } else {
-    await ensureCatalogSeeded();
-    const records = await prisma.product.findMany({ include: productInclude });
-    products = records.map(productRecordToApi);
+    let products = legacyData.products.map(legacyProductToApi);
+    const query = options.q ? normalizeString(options.q) : null;
+    const category = options.categoria ? normalizeString(options.categoria) : null;
+
+    products = products.filter((product) => {
+      if (
+        query &&
+        !normalizeString(`${product.title} ${product.description}`).includes(query)
+      ) {
+        return false;
+      }
+
+      if (category && normalizeString(product.category) !== category) return false;
+      if (options.preco_min !== undefined && product.price < options.preco_min) return false;
+      if (options.preco_max !== undefined && product.price > options.preco_max) return false;
+      if (options.rating_min !== undefined && (product.rating?.rate ?? 0) < options.rating_min) {
+        return false;
+      }
+
+      return true;
+    });
+
+    sortProducts(products, options.sort);
+
+    const limit = normalizeLimit(options.limit);
+    const total = products.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const page = clampPage(options.page, totalPages);
+
+    return {
+      products: products.slice((page - 1) * limit, page * limit),
+      page,
+      totalPages,
+      total,
+    };
   }
 
-  const query = options.q ? normalizeString(options.q) : null;
-  const category = options.categoria ? normalizeString(options.categoria) : null;
+  const limit = normalizeLimit(options.limit);
+  const where = buildProductWhere(options);
+  const total = await prisma.product.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const page = clampPage(options.page, totalPages);
 
-  products = products.filter((product) => {
-    if (
-      query &&
-      !normalizeString(`${product.title} ${product.description}`).includes(query)
-    ) {
-      return false;
-    }
-
-    if (category && normalizeString(product.category) !== category) return false;
-    if (options.preco_min !== undefined && product.price < options.preco_min) return false;
-    if (options.preco_max !== undefined && product.price > options.preco_max) return false;
-    if (options.rating_min !== undefined && (product.rating?.rate ?? 0) < options.rating_min) {
-      return false;
-    }
-
-    return true;
+  const records = await prisma.product.findMany({
+    where,
+    include: productListInclude,
+    orderBy: buildProductOrderBy(options.sort),
+    skip: (page - 1) * limit,
+    take: limit,
   });
 
-  switch (options.sort) {
+  return {
+    products: records.map(productListRecordToApi),
+    page,
+    totalPages,
+    total,
+  };
+}
+
+function normalizeLimit(limit: number) {
+  if (!Number.isFinite(limit)) return 9;
+  return Math.min(Math.max(Math.floor(limit), 1), 50);
+}
+
+function clampPage(page: number, totalPages: number) {
+  const normalizedPage = Number.isFinite(page) ? Math.floor(page) : 1;
+  return Math.min(Math.max(normalizedPage, 1), totalPages);
+}
+
+function sortProducts(products: Product[], sort?: string) {
+  switch (sort) {
     case "price_asc":
       products.sort((a, b) => a.price - b.price);
       break;
@@ -320,17 +284,54 @@ export async function listProducts(
       products.sort((a, b) => (b.rating?.rate ?? 0) - (a.rating?.rate ?? 0));
       break;
   }
+}
 
-  const total = products.length;
-  const totalPages = Math.max(1, Math.ceil(total / options.limit));
-  const page = Math.min(Math.max(options.page, 1), totalPages);
+function buildProductWhere(options: ProductListOptions): Prisma.ProductWhereInput {
+  const where: Prisma.ProductWhereInput = {};
+  const query = options.q?.trim();
+  const category = options.categoria ? normalizeString(options.categoria) : undefined;
 
-  return {
-    products: products.slice((page - 1) * options.limit, page * options.limit),
-    page,
-    totalPages,
-    total,
-  };
+  if (query) {
+    where.OR = [
+      { title: { contains: query, mode: "insensitive" } },
+      { description: { contains: query, mode: "insensitive" } },
+    ];
+  }
+
+  if (category) {
+    where.category = {
+      slug: { equals: category, mode: "insensitive" },
+    };
+  }
+
+  if (options.preco_min !== undefined) {
+    where.price = { ...(where.price as Prisma.DecimalFilter), gte: options.preco_min };
+  }
+
+  if (options.preco_max !== undefined) {
+    where.price = { ...(where.price as Prisma.DecimalFilter), lte: options.preco_max };
+  }
+
+  if (options.rating_min !== undefined) {
+    where.rating = { gte: options.rating_min };
+  }
+
+  return where;
+}
+
+function buildProductOrderBy(
+  sort?: string,
+): Prisma.ProductOrderByWithRelationInput[] {
+  const orderBy: Prisma.ProductOrderByWithRelationInput =
+    sort === "price_asc"
+      ? { price: "asc" }
+      : sort === "price_desc"
+        ? { price: "desc" }
+        : sort === "rating_desc"
+          ? { rating: "desc" }
+          : { externalId: "asc" };
+
+  return [orderBy, { externalId: "asc" }];
 }
 
 export async function getProductsForCheckout(
@@ -353,7 +354,6 @@ export async function getProductsForCheckout(
       }));
   }
 
-  await ensureCatalogSeeded();
   const products = await prisma.product.findMany({
     where: { externalId: { in: externalIds } },
     include: productInclude,
@@ -368,7 +368,6 @@ async function getProductByExternalId(externalId: number) {
     return product ? legacyProductToApi(product) : null;
   }
 
-  await ensureCatalogSeeded();
   const product = await prisma.product.findUnique({
     where: { externalId },
     include: productInclude,

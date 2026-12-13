@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { ensureCatalogSeeded } from '@/lib/products'
 import { WishlistContent } from './wishlist-content.client'
 import type { Product } from '@/data/types/product'
 
@@ -12,7 +11,6 @@ export default async function WishlistPage() {
     redirect('/account?callbackUrl=/wishlist')
   }
 
-  await ensureCatalogSeeded()
   const items = await prisma.wishlistItem.findMany({
     where: { userId: session.user.id },
     include: {

@@ -6,6 +6,8 @@ import { FormEvent, useState, useEffect, useRef } from 'react'
 import { Product } from '@/data/types/product'
 import Link from 'next/link'
 import Image from 'next/image'
+import { LoadingSpinner } from '@/components/loading-spinner'
+import { requestNavigationLoading } from '@/app/navigation-loading'
 
 export function SearchForm() {
   const router = useRouter()
@@ -17,6 +19,8 @@ export function SearchForm() {
   const [suggestions, setSuggestions] = useState<Product[]>([])
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false)
+  const [isNavigating, startNavigation] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -30,17 +34,26 @@ export function SearchForm() {
   useEffect(() => {
     const fetchSuggestions = async () => {
       if (query.trim().length < 3) {
+        setIsLoadingSuggestions(false)
         setSuggestions([])
         setIsSuggestionsOpen(false)
         return
       }
 
-      const response = await fetch(`/api/products?q=${query}&limit=5`)
-      const data = await response.json()
+      setIsLoadingSuggestions(true)
+      try {
+        const response = await fetch(`/api/products?q=${encodeURIComponent(query)}&limit=5`)
+        const data = await response.json()
 
-      setSuggestions(data.products)
-      setIsSuggestionsOpen(data.products.length > 0)
-      setHighlightedIndex(-1)
+        setSuggestions(data.products)
+        setIsSuggestionsOpen(data.products.length > 0)
+        setHighlightedIndex(-1)
+      } catch {
+        setSuggestions([])
+        setIsSuggestionsOpen(false)
+      } finally {
+        setIsLoadingSuggestions(false)
+      }
     }
 
     const timeoutId = setTimeout(fetchSuggestions, 300)
@@ -70,7 +83,9 @@ export function SearchForm() {
       return
     }
 
-    router.push(`/search?q=${trimmedQuery}`)
+    requestNavigationLoading()
+    startNavigation(true)
+    router.push(`/search?q=${encodeURIComponent(trimmedQuery)}`)
     setIsSuggestionsOpen(false)
   }
 
@@ -81,6 +96,8 @@ export function SearchForm() {
     // Se estiver na página de busca, limpar a busca leva para a home.
     // Caso contrário, apenas limpa o campo sem navegar.
     if (pathname === '/search') {
+      requestNavigationLoading()
+      startNavigation(true)
       router.push('/')
     }
   }
@@ -104,6 +121,8 @@ export function SearchForm() {
       case 'Enter':
         if (highlightedIndex > -1) {
           event.preventDefault()
+          requestNavigationLoading()
+          startNavigation(true)
           router.push(`/product/${suggestions[highlightedIndex].slug}`)
           setIsSuggestionsOpen(false)
         }
@@ -118,6 +137,7 @@ export function SearchForm() {
     <div ref={formRef} className="relative">
       <form
         onSubmit={handleSearch}
+        aria-busy={isNavigating || isLoadingSuggestions}
         className="relative flex w-full items-center gap-3 rounded-full border border-white/10 bg-slate-900/70 px-5 py-3 shadow-inner shadow-slate-950/40 transition-shadow duration-150 focus-within:border-white/20 focus-within:shadow-none focus-within:ring-2 focus-within:ring-cyan-400/30 focus-within:shadow-[0_8px_30px_rgba(56,189,248,0.08)]"
       >
         <Search className="h-5 w-5 shrink-0 text-slate-500" />
@@ -144,12 +164,16 @@ export function SearchForm() {
             WebkitAppearance: 'none',
           }}
           autoComplete="off"
+          disabled={isNavigating}
         />
+
+        {isLoadingSuggestions && <LoadingSpinner className="absolute right-11 h-4 w-4 text-cyan-300" />}
 
         {query && (
           <button
             type="button"
             onClick={handleClearSearch}
+            disabled={isNavigating}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-white"
           >
             <X className="h-5 w-5" />

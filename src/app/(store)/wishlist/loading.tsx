@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/skeleton'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 export default function Loading() {
   return (
@@ -8,6 +9,7 @@ export default function Loading() {
       className="flex flex-col gap-8"
     >
       <span className="sr-only">Carregando seus favoritos...</span>
+      <div className="flex items-center gap-2 text-sm text-slate-400"><LoadingSpinner className="h-4 w-4 text-cyan-300" /> Carregando favoritos...</div>
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-3">
           <Skeleton className="h-4 w-32" />

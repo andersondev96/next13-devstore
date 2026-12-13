@@ -2,7 +2,8 @@
 
 import * as Sentry from '@sentry/nextjs'
 import Link from 'next/link'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 export default function ErrorPage({
   error,
@@ -11,6 +12,14 @@ export default function ErrorPage({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const [isResetting, setIsResetting] = useState(false)
+
+  function handleReset() {
+    if (isResetting) return
+    setIsResetting(true)
+    reset()
+  }
+
   useEffect(() => {
     Sentry.captureException(error)
   }, [error])
@@ -30,10 +39,11 @@ export default function ErrorPage({
       <div className="flex flex-wrap justify-center gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={handleReset}
+          disabled={isResetting}
           className="rounded-full bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-400"
         >
-          Tentar novamente
+          {isResetting ? <><LoadingSpinner className="h-4 w-4" /> Carregando...</> : 'Tentar novamente'}
         </button>
         <Link
           href="/"

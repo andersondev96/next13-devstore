@@ -7,6 +7,7 @@
     "predev": "prisma generate",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
+    "db:seed": "node scripts/seed-catalog.mjs",
     "build": "next build",
     "prebuild": "prisma generate",
     "start": "next start",

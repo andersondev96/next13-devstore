@@ -16,6 +16,8 @@ import {
     calculateShipping,
 } from '@/lib/shipping'
 import { CartLoading } from './cart-loading'
+import { LoadingOverlay } from '@/components/loading-overlay'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 function formatBRL(value: number) {
     return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -174,7 +176,11 @@ export function CartPageContent() {
 
     return (
         <>
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div className="relative">
+                {(isPending || isCouponPending) && (
+                    <LoadingOverlay message={isCouponPending ? 'Validando cupom...' : 'Atualizando carrinho...'} />
+                )}
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-3" inert={isPending || isCouponPending}>
                 <div className="lg:col-span-2">
                     <h1 className="text-2xl font-bold text-white">Carrinho de compras</h1>
 
@@ -310,7 +316,7 @@ export function CartPageContent() {
                                         disabled={isCouponPending || !couponInput.trim()}
                                         className="shrink-0 rounded-full bg-slate-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {isCouponPending ? 'Aplicando...' : 'Aplicar'}
+                                        {isCouponPending ? <><LoadingSpinner className="h-4 w-4" /> Aplicando...</> : 'Aplicar'}
                                     </button>
                                 </form>
                             )}
@@ -368,6 +374,7 @@ export function CartPageContent() {
                     </div>
                 </aside>
             </div>
+            </div>
 
             {itemToRemove && (
                 <div
@@ -404,6 +411,7 @@ export function CartPageContent() {
                             <button
                                 type="button"
                                 onClick={handleCancelRemove}
+                                disabled={isPending}
                                 className="rounded-full px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
                             >
                                 Cancelar
@@ -411,9 +419,10 @@ export function CartPageContent() {
                             <button
                                 type="button"
                                 onClick={handleConfirmRemove}
+                                disabled={isPending}
                                 className="rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-400"
                             >
-                                Remover
+                                {isPending ? <><LoadingSpinner className="h-4 w-4" /> Removendo...</> : 'Remover'}
                             </button>
                         </div>
                     </div>

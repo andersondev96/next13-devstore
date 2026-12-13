@@ -6,6 +6,7 @@ import { signIn, signOut } from 'next-auth/react'
 import { useState } from 'react'
 import { LogOut, Mail, UserRound } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 function UserAvatar({
   image,
@@ -94,6 +95,20 @@ export function AuthActions({
 }: AuthActionsProps) {
   const googleEnabled = availableProviders?.google ?? false
   const githubEnabled = availableProviders?.github ?? false
+  const [isPending, setIsPending] = useState(false)
+
+  async function handleSignOut() {
+    if (isPending) return
+    setIsPending(true)
+    await signOut({ callbackUrl: '/' })
+  }
+
+  async function handleSocialSignIn(provider: 'google' | 'github') {
+    if (isPending) return
+    setIsPending(true)
+    await signIn(provider, { callbackUrl })
+    setIsPending(false)
+  }
 
   if (user) {
     const label = user.name?.split(' ')[0] ?? 'Conta'
@@ -117,12 +132,13 @@ export function AuthActions({
 
         <button
           type="button"
-          onClick={() => signOut({ callbackUrl: '/' })}
+          onClick={handleSignOut}
+          disabled={isPending}
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
           aria-label="Sair"
           title="Sair"
         >
-          <LogOut className="h-5 w-5" />
+          {isPending ? <LoadingSpinner className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
         </button>
       </div>
     )
@@ -155,24 +171,26 @@ export function AuthActions({
         {googleEnabled && (
           <button
             type="button"
-            onClick={() => signIn('google', { callbackUrl })}
+            onClick={() => handleSocialSignIn('google')}
+            disabled={isPending}
             className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
             aria-label="Entrar com Google"
             title="Entrar com Google"
           >
-            <GoogleIcon className="h-5 w-5 shrink-0" />
+            {isPending ? <LoadingSpinner className="h-5 w-5" /> : <GoogleIcon className="h-5 w-5 shrink-0" />}
             <span className="leading-none">Google</span>
           </button>
         )}
         {githubEnabled && (
           <button
             type="button"
-            onClick={() => signIn('github', { callbackUrl })}
+            onClick={() => handleSocialSignIn('github')}
+            disabled={isPending}
             className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/5 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
             aria-label="Entrar com GitHub"
             title="Entrar com GitHub"
           >
-            <GithubIcon className="h-5 w-5 shrink-0" />
+            {isPending ? <LoadingSpinner className="h-5 w-5" /> : <GithubIcon className="h-5 w-5 shrink-0" />}
             <span className="leading-none">GitHub</span>
           </button>
         )}

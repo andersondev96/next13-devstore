@@ -1,10 +1,9 @@
-import { api } from '@/data/api'
-import { Product } from '@/data/types/product'
+import { listProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import { ProductFilters } from './product-filters'
 import { ProductSort } from './product-sort'
 import { ProductList } from './product-list'
-import { buildProductsQuery, resolveRequestedPage } from './home-page-utils'
+import { buildProductsQuery } from './home-page-utils'
 
 interface ResolvedSearchParams {
   categoria?: string
@@ -19,35 +18,33 @@ interface HomeProps {
   searchParams: Promise<ResolvedSearchParams>
 }
 
-interface ProductsResponse {
-  products: Product[]
-  page: number
-  totalPages: number
-  total: number
-}
-
 export const metadata: Metadata = {
   title: 'Home',
 }
 
-async function fetchProductsPage(searchParams: ResolvedSearchParams, page: number) {
-  const query = buildProductsQuery(searchParams, page)
-  const response = await api(`/products?${query.toString()}`, {
-    next: { revalidate: 60 * 60 }, // 1 hour
-  })
+function parseOptionalNumber(value?: string) {
+  if (!value) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
 
-  return response.json() as Promise<ProductsResponse>
+async function fetchProductsPage(searchParams: ResolvedSearchParams, page: number) {
+  return listProducts({
+    categoria: searchParams.categoria,
+    preco_max: parseOptionalNumber(searchParams.preco_max),
+    preco_min: parseOptionalNumber(searchParams.preco_min),
+    rating_min: parseOptionalNumber(searchParams.rating_min),
+    sort: searchParams.sort,
+    page,
+    limit: 9,
+  })
 }
 
 export default async function Home({ searchParams }: HomeProps) {
   const resolvedSearchParams = await searchParams
 
-  const firstPage = await fetchProductsPage(resolvedSearchParams, 1)
-  const currentPage = resolveRequestedPage(resolvedSearchParams, firstPage.totalPages)
-
-  const pageToRender = currentPage === 1
-    ? firstPage
-    : await fetchProductsPage(resolvedSearchParams, currentPage)
+  const requestedPage = Number(resolvedSearchParams.page) || 1
+  const pageToRender = await fetchProductsPage(resolvedSearchParams, requestedPage)
 
   const products = Array.from(
     new Map(pageToRender.products.map((product) => [product.id, product])).values(),
@@ -78,7 +75,7 @@ export default async function Home({ searchParams }: HomeProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-300 ring-1 ring-inset ring-violet-500/30">
-            {firstPage.total} produto{firstPage.total === 1 ? '' : 's'}
+            {pageToRender.total} produto{pageToRender.total === 1 ? '' : 's'}
           </span>
 
           {appliedFilters.map((filter) => (
@@ -96,10 +93,10 @@ export default async function Home({ searchParams }: HomeProps) {
       </div>
 
       <ProductList
-        key={buildProductsQuery(resolvedSearchParams, currentPage).toString()}
+        key={buildProductsQuery(resolvedSearchParams, pageToRender.page).toString()}
         initialProducts={products}
-        initialPage={currentPage}
-        totalPages={firstPage.totalPages}
+        initialPage={pageToRender.page}
+        totalPages={pageToRender.totalPages}
       />
     </div>
   )

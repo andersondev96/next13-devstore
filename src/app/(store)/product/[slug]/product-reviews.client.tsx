@@ -5,6 +5,7 @@ import { Star } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/skeleton'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 interface Review {
     id: number
@@ -94,7 +95,7 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
             <h2 className="text-2xl font-bold text-white">Avaliações de Clientes</h2>
 
             {canReview && (
-                <form onSubmit={handleSubmit} className="rounded-lg bg-slate-900/50 p-6 sm:p-8">
+                <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="relative rounded-lg bg-slate-900/50 p-6 sm:p-8">
                     <h3 className="font-semibold text-white">Deixe sua avaliação</h3>
                     <p className="text-sm text-slate-400">
                         Comprou este produto? Compartilhe sua experiência!
@@ -104,7 +105,7 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                         <label className="block text-sm font-medium text-slate-300">Sua nota</label>
                         <div className="mt-1 flex items-center gap-1">
                             {[1, 2, 3, 4, 5].map((star) => (
-                                <button type="button" key={star} onClick={() => setNewRating(star)} aria-label={`Avaliar com ${star} estrelas`}>
+                                <button type="button" key={star} disabled={isSubmitting} onClick={() => setNewRating(star)} aria-label={`Avaliar com ${star} estrelas`}>
                                     <Star className={`h-7 w-7 transition-colors ${newRating >= star ? 'text-yellow-400 fill-yellow-400' : 'text-slate-600 hover:text-yellow-400'}`} />
                                 </button>
                             ))}
@@ -114,14 +115,15 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                     <div className="mt-4">
                         <label htmlFor="comment" className="block text-sm font-medium text-slate-300">Seu comentário</label>
                         <textarea id="comment" name="comment" rows={4} value={newComment} onChange={(e) => setNewComment(e.target.value)}
-                            className="mt-1 block w-full rounded-md border-slate-700 bg-slate-800 p-4 text-white shadow-sm focus:border-violet-500 focus:ring-violet-500 sm:text-sm"
+                            disabled={isSubmitting}
+                            className="mt-1 block w-full rounded-md border-slate-700 bg-slate-800 p-4 text-white shadow-sm focus:border-violet-500 focus:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
                             placeholder="O que você achou do produto?" required minLength={3} maxLength={500} />
                     </div>
 
                     {submitError && <p className="mt-2 text-sm text-red-400">{submitError}</p>}
 
                     <button type="submit" disabled={isSubmitting} className="mt-6 flex h-12 w-full max-w-xs items-center justify-center rounded-full bg-violet-600 font-semibold text-white transition-all hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50">
-                        {isSubmitting ? 'Enviando...' : 'Enviar Avaliação'}
+                        {isSubmitting ? <><LoadingSpinner className="h-4 w-4" /> Enviando...</> : 'Enviar Avaliação'}
                     </button>
                 </form>
             )}

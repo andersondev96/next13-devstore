@@ -8,6 +8,8 @@ import { ChevronDown, ChevronUp, MailCheck, Plus, Trash2 } from 'lucide-react'
 import { updateAccountAction, resendVerificationAction } from '@/app/api/account/actions'
 import { type StoredAddress, type StoredUser } from '@/lib/users'
 import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
+import { LoadingOverlay } from '@/components/loading-overlay'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 interface AccountManagementFormProps {
     initialUser: StoredUser
@@ -232,7 +234,11 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="relative">
+            {(isSubmitting || isResending) && (
+                <LoadingOverlay message={isResending ? 'Enviando verificação...' : 'Salvando alterações...'} />
+            )}
+            <form onSubmit={handleSubmit} aria-busy={isSubmitting || isResending} inert={isSubmitting || isResending} className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
                 <div>
                     <label className="mb-2 block text-sm font-medium text-slate-200" htmlFor="name">
@@ -493,7 +499,7 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                             className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 px-3 py-2 font-medium text-amber-100"
                         >
                             <MailCheck className="h-4 w-4" />
-                            {isResending ? 'Enviando...' : 'Reenviar verificação'}
+                            {isResending ? <><LoadingSpinner className="h-4 w-4" /> Enviando...</> : 'Reenviar verificação'}
                         </button>
                     </div>
                 </div>
@@ -511,7 +517,7 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                     disabled={isSubmitting}
                     className="inline-flex items-center rounded-full bg-brand-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-brand-400 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                    {isSubmitting ? 'Salvando...' : 'Salvar alterações'}
+                    {isSubmitting ? <><LoadingSpinner className="h-4 w-4" /> Salvando...</> : 'Salvar alterações'}
                 </button>
             </div>
 
@@ -555,5 +561,6 @@ export function AccountManagementForm({ initialUser }: AccountManagementFormProp
                   )
                 : null}
         </form>
+        </div>
     )
 }

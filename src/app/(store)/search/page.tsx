@@ -1,5 +1,4 @@
-import { api } from '@/data/api'
-import { Product } from '@/data/types/product'
+import { listProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -19,13 +18,6 @@ interface ResolvedSearchParams {
 
 interface SearchProps {
   searchParams: Promise<ResolvedSearchParams>
-}
-
-interface ProductsResponse {
-  products: Product[]
-  page: number
-  totalPages: number
-  total: number
 }
 
 export async function generateMetadata({
@@ -54,16 +46,26 @@ function buildProductsQuery(searchParams: ResolvedSearchParams, page: number) {
   return params
 }
 
+function parseOptionalNumber(value?: string) {
+  if (!value) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 async function fetchProductsPage(
   searchParams: ResolvedSearchParams,
   page: number,
 ) {
-  const query = buildProductsQuery(searchParams, page)
-  const response = await api(`/products?${query.toString()}`, {
-    next: { revalidate: 60 * 60 }, // 1 hour
+  return listProducts({
+    q: searchParams.q,
+    categoria: searchParams.categoria,
+    preco_max: parseOptionalNumber(searchParams.preco_max),
+    preco_min: parseOptionalNumber(searchParams.preco_min),
+    rating_min: parseOptionalNumber(searchParams.rating_min),
+    sort: searchParams.sort,
+    page,
+    limit: 9,
   })
-
-  return response.json() as Promise<ProductsResponse>
 }
 
 export default async function SearchPage({ searchParams }: SearchProps) {
@@ -76,24 +78,8 @@ export default async function SearchPage({ searchParams }: SearchProps) {
 
   const requestedPage = Number(resolvedSearchParams.page) || 1
 
-  const firstPage = await fetchProductsPage(resolvedSearchParams, 1)
-
-  // Evita disparar N requisições à toa se alguém editar a URL para uma página inexistente
-  const currentPage = Math.min(Math.max(requestedPage, 1), firstPage.totalPages)
-
-  // Busca em paralelo as páginas intermediárias
-  const remainingPages = Array.from(
-    { length: currentPage - 1 },
-    (_, index) => index + 2, // [2, 3, ..., currentPage]
-  )
-  const remainingResponses = await Promise.all(
-    remainingPages.map((page) => fetchProductsPage(resolvedSearchParams, page)),
-  )
-
-  const products = [
-    ...firstPage.products,
-    ...remainingResponses.flatMap((response) => response.products),
-  ]
+  const pageToRender = await fetchProductsPage(resolvedSearchParams, requestedPage)
+  const products = pageToRender.products
 
   const filterLabels: Record<string, string> = {
     categoria: 'Categoria',
@@ -122,7 +108,7 @@ export default async function SearchPage({ searchParams }: SearchProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-3 py-1 text-sm font-semibold text-violet-300 ring-1 ring-inset ring-violet-500/30">
-            {firstPage.total} produto{firstPage.total === 1 ? '' : 's'}
+            {pageToRender.total} produto{pageToRender.total === 1 ? '' : 's'}
           </span>
 
           {appliedFilters.map((filter) => (
@@ -139,12 +125,12 @@ export default async function SearchPage({ searchParams }: SearchProps) {
         <ProductSort basePath="/search" />
       </div>
 
-      {firstPage.total > 0 ? (
+      {pageToRender.total > 0 ? (
         <ProductList
-          key={buildProductsQuery(resolvedSearchParams, 1).toString()}
+          key={buildProductsQuery(resolvedSearchParams, pageToRender.page).toString()}
           initialProducts={products}
-          initialPage={currentPage}
-          totalPages={firstPage.totalPages}
+          initialPage={pageToRender.page}
+          totalPages={pageToRender.totalPages}
           basePath="/search"
         />
       ) : (

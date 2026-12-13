@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Product } from '@/data/types/product'
 import { useCart } from '@/context/cart-context'
 import { ProductCard } from './product-card'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 interface ProductsResponse {
     products: Product[]
@@ -178,7 +179,7 @@ export function ProductList({
                             disabled={isLoading}
                             className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700 disabled:opacity-50"
                         >
-                            {isLoading ? 'Carregando...' : 'Carregar mais'}
+                            {isLoading ? <><LoadingSpinner className="h-4 w-4" /> Carregando...</> : 'Carregar mais'}
                         </button>
                     )
                 ) : (

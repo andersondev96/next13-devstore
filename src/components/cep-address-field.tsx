@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { LoadingSpinner } from './loading-spinner'
 
 export interface CepAddress {
   street?: string
@@ -104,11 +105,12 @@ export function CepAddressField({
         inputMode="numeric"
         autoComplete="postal-code"
         maxLength={9}
+        disabled={isLoading}
         placeholder="00000-000"
         className={inputClassName}
       />
       <p aria-live="polite" className="mt-1 min-h-4 text-xs text-slate-400">
-        {isLoading ? 'Buscando endereço...' : lookupMessage}
+        {isLoading ? <span className="inline-flex items-center gap-2"><LoadingSpinner className="h-3 w-3" /> Buscando endereço...</span> : lookupMessage}
       </p>
     </div>
   )

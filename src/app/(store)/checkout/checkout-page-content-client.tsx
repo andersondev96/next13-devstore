@@ -11,6 +11,8 @@ import { placeOrderAction } from '@/app/api/checkout/actions'
 import { useCart } from '@/context/cart-context'
 import type { StoredAddress } from '@/lib/users'
 import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
+import { LoadingOverlay } from '@/components/loading-overlay'
+import { LoadingSpinner } from '@/components/loading-spinner'
 import { calculateShipping } from '@/lib/shipping'
 import { isInstallmentsAvailable, MAX_INSTALLMENTS } from '@/lib/installments'
 
@@ -182,8 +184,9 @@ export function CheckoutPageContent({
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-slate-400">
-        Carregando checkout...
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-slate-400" role="status" aria-live="polite">
+        <LoadingSpinner className="h-5 w-5 text-cyan-300" />
+        <span>Carregando checkout...</span>
       </div>
     )
   }
@@ -243,7 +246,9 @@ export function CheckoutPageContent({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative">
+      {isPending && <LoadingOverlay message="Preparando pagamento seguro..." />}
+      <div className="space-y-6" aria-busy={isPending} inert={isPending}>
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-brand-300">Checkout seguro</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Finalizar compra</h1>
@@ -441,8 +446,8 @@ export function CheckoutPageContent({
               {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
               <div className="mt-6 flex justify-between">
                 <button type="button" onClick={() => { setError(null); setStep(2) }} className="rounded-full px-5 py-3 text-sm font-medium text-slate-300 hover:bg-white/5">Voltar</button>
-                <button type="button" disabled={isPending} onClick={handlePlaceOrder} className="rounded-full bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
-                  {isPending ? 'Conectando ao Stripe...' : 'Ir para pagamento seguro'}
+                <button type="button" disabled={isPending} onClick={handlePlaceOrder} className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
+                  {isPending ? <><LoadingSpinner className="h-4 w-4" /> Conectando ao Stripe...</> : 'Ir para pagamento seguro'}
                 </button>
               </div>
             </div>
@@ -464,6 +469,7 @@ export function CheckoutPageContent({
             </div>
           </div>
         </aside>
+      </div>
       </div>
     </div>
   )

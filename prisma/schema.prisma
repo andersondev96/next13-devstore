@@ -122,6 +122,9 @@ model Product {
   updatedAt DateTime @updatedAt
 
   @@index([categoryId])
+  @@index([featured])
+  @@index([price])
+  @@index([rating])
 }
 
 model WishlistItem {

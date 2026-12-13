@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { FormEvent } from 'react'
+import { FormEvent, useTransition } from 'react'
+import { LoadingSpinner } from '@/components/loading-spinner'
+import { requestNavigationLoading } from '@/app/navigation-loading'
 
 const categories = ['eletronicos', 'roupas', 'acessorios', 'sapatos']
 
@@ -39,6 +41,7 @@ interface ProductFiltersProps {
 export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
+    const [isPending, startTransition] = useTransition()
 
     function handleFilter(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -65,7 +68,8 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
 
         params.delete('page') // todo novo filtro reinicia a paginação
 
-        router.push(`${basePath}?${params.toString()}`)
+        requestNavigationLoading()
+        startTransition(() => router.push(`${basePath}?${params.toString()}`))
     }
 
     function handleClearFilters() {
@@ -76,13 +80,15 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
             params.set('q', q)
         }
 
-        router.push(`${basePath}?${params.toString()}`)
+        requestNavigationLoading()
+        startTransition(() => router.push(`${basePath}?${params.toString()}`))
     }
 
     return (
         <form
             key={searchParams.toString()}
             onSubmit={handleFilter}
+            aria-busy={isPending}
             className="flex flex-wrap items-end gap-4 rounded-lg border border-white/10 bg-slate-900/70 p-4"
         >
             <div className="flex min-w-[140px] flex-1 flex-col gap-2">
@@ -93,6 +99,7 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
                     id="categoria"
                     name="categoria"
                     defaultValue={searchParams.get('categoria') ?? ''}
+                    disabled={isPending}
                     className="w-full rounded-md border-gray-600 bg-slate-800 p-2 text-white"
                 >
                     <option value="">Todas</option>
@@ -112,6 +119,7 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
                     id="faixa_preco"
                     name="faixa_preco"
                     defaultValue={getSelectedPriceRange(searchParams)}
+                    disabled={isPending}
                     className="w-full rounded-md border-gray-600 bg-slate-800 p-2 text-white"
                 >
                     {priceRanges.map((range) => (
@@ -134,6 +142,7 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
                     max="5"
                     step="0.5"
                     defaultValue={searchParams.get('rating_min') ?? ''}
+                    disabled={isPending}
                     className="w-full rounded-md border-gray-600 bg-slate-800 p-2 text-white"
                 />
             </div>
@@ -141,13 +150,15 @@ export function ProductFilters({ basePath = '/' }: ProductFiltersProps) {
             <div className="flex gap-4">
                 <button
                     type="submit"
+                    disabled={isPending}
                     className="rounded-md bg-violet-500 px-6 py-2 font-semibold text-white hover:bg-violet-600"
                 >
-                    Filtrar
+                    {isPending ? <><LoadingSpinner className="h-4 w-4" /> Carregando...</> : 'Filtrar'}
                 </button>
                 <button
                     type="button"
                     onClick={handleClearFilters}
+                    disabled={isPending}
                     className="rounded-md bg-gray-600 px-6 py-2 text-white hover:bg-gray-700"
                 >
                     Limpar

@@ -4,6 +4,7 @@ import { Heart } from 'lucide-react'
 import { signIn, useSession } from 'next-auth/react'
 import { useWishlist } from '@/context/wishlist-context'
 import { twMerge } from 'tailwind-merge'
+import { LoadingSpinner } from './loading-spinner'
 
 interface WishlistButtonProps {
   productId: number
@@ -48,7 +49,11 @@ export function WishlistButton({
       aria-pressed={isWishlisted}
       title={isWishlisted ? 'Remover da wishlist' : 'Adicionar à wishlist'}
     >
-      <Heart className="h-5 w-5" fill={isWishlisted ? 'currentColor' : 'none'} />
+      {isLoading || (status === 'authenticated' && !isInitialized) ? (
+        <LoadingSpinner className="h-5 w-5" />
+      ) : (
+        <Heart className="h-5 w-5" fill={isWishlisted ? 'currentColor' : 'none'} />
+      )}
       {showLabel && (
         <span className={twMerge('text-sm font-semibold', labelClassName)}>
           {isWishlisted ? 'Na wishlist' : 'Salvar'}

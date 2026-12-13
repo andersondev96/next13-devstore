@@ -8,6 +8,8 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { cn } from '@/shared/lib/cn'
 import { loginSchema, registerSchema } from '@/lib/validations/auth'
+import { LoadingOverlay } from '@/components/loading-overlay'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 interface CredentialsAuthFormProps {
     callbackUrl?: string
@@ -135,6 +137,7 @@ export function CredentialsAuthForm({
                 <div className="inline-flex rounded-full bg-slate-950/50 p-1 ring-1 ring-inset ring-white/10">
                     <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={() => switchMode('login')}
                         className={cn(
                             'rounded-full px-4 py-1.5 text-sm font-semibold transition',
@@ -147,6 +150,7 @@ export function CredentialsAuthForm({
                     </button>
                     <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={() => switchMode('register')}
                         className={cn(
                             'rounded-full px-4 py-1.5 text-sm font-semibold transition',
@@ -165,7 +169,9 @@ export function CredentialsAuthForm({
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-3" noValidate>
+            <div className="relative mt-6" aria-busy={isSubmitting}>
+                {isSubmitting && <LoadingOverlay message={mode === 'login' ? 'Entrando...' : 'Criando sua conta...'} />}
+                <form onSubmit={handleSubmit} inert={isSubmitting} className="space-y-3" noValidate>
                 {mode === 'register' && (
                     <div>
                         <label htmlFor="name" className="mb-1 block text-xs font-medium text-slate-400">
@@ -230,12 +236,13 @@ export function CredentialsAuthForm({
                     className="w-full rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {isSubmitting
-                        ? 'Enviando...'
+                        ? <><LoadingSpinner className="h-4 w-4" /> Enviando...</>
                         : mode === 'login'
                             ? 'Entrar'
                             : 'Criar conta'}
                 </button>
-            </form>
+                </form>
+            </div>
         </div>
     )
 }

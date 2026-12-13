@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/skeleton'
+import { LoadingSpinner } from '@/components/loading-spinner'
 
 export function CartLoading() {
   return (
@@ -8,6 +9,7 @@ export function CartLoading() {
       className="grid min-h-[60vh] grid-cols-1 gap-8 lg:grid-cols-3"
     >
       <span className="sr-only">Carregando carrinho...</span>
+      <div className="flex items-center gap-2 text-sm text-slate-400 lg:col-span-3"><LoadingSpinner className="h-4 w-4 text-cyan-300" /> Carregando carrinho...</div>
       <div className="space-y-6 lg:col-span-2">
         <Skeleton className="h-8 w-56" />
         {[0, 1].map((item) => (
