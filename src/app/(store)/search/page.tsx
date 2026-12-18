@@ -2,6 +2,7 @@ import { listProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { buildProductFiltersQuery, buildProductsQuery } from '../(home)/home-page-utils'
 import { ProductFilters } from '../(home)/product-filters'
 import { ProductList } from '../(home)/product-list'
 import { ProductSort } from '../(home)/product-sort'
@@ -29,21 +30,6 @@ export async function generateMetadata({
   return {
     title: query ? `Resultados para "${query}"` : 'Busca',
   }
-}
-
-// Monta a query da API a partir dos filtros/ordenação da URL + a página desejada
-function buildProductsQuery(searchParams: ResolvedSearchParams, page: number) {
-  const params = new URLSearchParams()
-
-  if (searchParams.q) params.set('q', searchParams.q)
-  if (searchParams.categoria) params.set('categoria', searchParams.categoria)
-  if (searchParams.preco_max) params.set('preco_max', searchParams.preco_max)
-  if (searchParams.preco_min) params.set('preco_min', searchParams.preco_min)
-  if (searchParams.rating_min) params.set('rating_min', searchParams.rating_min)
-  if (searchParams.sort) params.set('sort', searchParams.sort)
-  params.set('page', String(page))
-
-  return params
 }
 
 function parseOptionalNumber(value?: string) {
@@ -131,7 +117,7 @@ export default async function SearchPage({ searchParams }: SearchProps) {
           initialProducts={products}
           initialPage={pageToRender.page}
           totalPages={pageToRender.totalPages}
-          basePath="/search"
+          filtersQuery={buildProductFiltersQuery(resolvedSearchParams).toString()}
         />
       ) : (
         <div className="flex h-96 flex-col items-center justify-center gap-4 text-center">

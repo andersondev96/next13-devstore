@@ -18,7 +18,7 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
 - [x] Corrigir a paginação da busca.
   - [x] Renderizar somente a página solicitada.
   - [x] Remover a busca das páginas intermediárias em `src/app/(store)/search/page.tsx`.
-  - [ ] Manter o carregamento progressivo somente no cliente, quando necessário.
+  - [x] Manter o carregamento progressivo somente no cliente, quando necessário.
 
 - [x] Eliminar chamadas HTTP internas entre Server Components e APIs de produtos.
   - [x] Compartilhar `listProducts` entre as páginas e a rota API.

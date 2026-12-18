@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Product } from '@/data/types/product'
 import { useCart } from '@/context/cart-context'
@@ -29,16 +28,15 @@ interface ProductListProps {
     initialProducts: Product[]
     initialPage: number
     totalPages: number
-    basePath?: string
+    filtersQuery?: string
 }
 
 export function ProductList({
     initialProducts,
     initialPage,
     totalPages,
-    basePath = '/',
+    filtersQuery = '',
 }: ProductListProps) {
-    const searchParams = useSearchParams()
     const { getQuantityInCart } = useCart()
 
     const [products, setProducts] = useState(initialProducts)
@@ -46,6 +44,9 @@ export function ProductList({
     const [isLoading, setIsLoading] = useState(false)
     const [loadError, setLoadError] = useState<string | null>(null)
     const sentinelRef = useRef<HTMLDivElement>(null)
+    const isLoadingRef = useRef(false)
+    const hasUserScrolledRef = useRef(false)
+    const pauseUntilLeaveRef = useRef(false)
 
     const hasMore = page < totalPages
 
@@ -68,12 +69,15 @@ export function ProductList({
     }, [products, getQuantityInCart])
 
     const loadMore = useCallback(async () => {
-        if (isLoading || !hasMore || loadError) return
+        if (isLoadingRef.current || page >= totalPages) return
 
+        isLoadingRef.current = true
+        pauseUntilLeaveRef.current = true
         setIsLoading(true)
+        setLoadError(null)
 
         const nextPage = page + 1
-        const params = new URLSearchParams(searchParams.toString())
+        const params = new URLSearchParams(filtersQuery)
         params.set('page', String(nextPage))
 
         try {
@@ -96,39 +100,52 @@ export function ProductList({
                 return Array.from(productsById.values())
             })
             setPage(data.page)
-            setLoadError(null)
-
-            // Atualiza a URL sem disparar uma nova navegação do App Router. Uma
-            // navegação aqui faria a página buscar somente a nova página no
-            // servidor e substituiria a lista acumulada no cliente.
-            window.history.replaceState(
-                window.history.state,
-                '',
-                `${basePath}?${params.toString()}`,
-            )
         } catch (error) {
             console.error('Falha ao carregar mais produtos:', error)
             setLoadError('Não foi possível carregar mais produtos. Tente novamente.')
         } finally {
+            isLoadingRef.current = false
             setIsLoading(false)
         }
-    }, [hasMore, isLoading, loadError, page, searchParams, basePath])
+    }, [filtersQuery, page, totalPages])
 
-    // Carrega automaticamente ao rolar até o fim da lista
+    useEffect(() => {
+        const onScroll = () => {
+            hasUserScrolledRef.current = true
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true })
+        return () => window.removeEventListener('scroll', onScroll)
+    }, [])
+
+    // A próxima página só é pedida no cliente, e só se ainda houver resultados.
+    // A URL permanece como o servidor renderizou: atualizá-la faria o App Router
+    // buscar apenas a nova página e substituir a lista acumulada aqui.
+    // O primeiro encaixe do sentinel é ignorado até o usuário rolar — uma lista
+    // curta, já visível, não dispara sozinha todas as páginas seguintes.
     useEffect(() => {
         const sentinel = sentinelRef.current
-        if (!sentinel || !hasMore) return
+        if (!sentinel || !hasMore || loadError) return
 
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting) loadMore()
+                const isIntersecting = entries[0]?.isIntersecting ?? false
+
+                if (!isIntersecting) {
+                    pauseUntilLeaveRef.current = false
+                    return
+                }
+
+                if (!hasUserScrolledRef.current || pauseUntilLeaveRef.current) return
+
+                void loadMore()
             },
             { rootMargin: '200px' },
         )
 
         observer.observe(sentinel)
         return () => observer.disconnect()
-    }, [hasMore, loadMore])
+    }, [hasMore, loadError, loadMore])
 
     if (sortedProducts.length === 0) {
         return (
@@ -166,7 +183,7 @@ export function ProductList({
                             <p className="text-sm text-red-400">{loadError}</p>
                             <button
                                 type="button"
-                                onClick={() => setLoadError(null)}
+                                onClick={() => void loadMore()}
                                 className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700"
                             >
                                 Tentar novamente
@@ -175,7 +192,7 @@ export function ProductList({
                     ) : (
                         <button
                             type="button"
-                            onClick={loadMore}
+                            onClick={() => void loadMore()}
                             disabled={isLoading}
                             className="rounded-md bg-slate-800 px-6 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-white/10 hover:bg-slate-700 disabled:opacity-50"
                         >

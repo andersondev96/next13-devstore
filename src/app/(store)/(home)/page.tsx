@@ -3,7 +3,7 @@ import { Metadata } from 'next'
 import { ProductFilters } from './product-filters'
 import { ProductSort } from './product-sort'
 import { ProductList } from './product-list'
-import { buildProductsQuery } from './home-page-utils'
+import { buildProductFiltersQuery, buildProductsQuery } from './home-page-utils'
 
 interface ResolvedSearchParams {
   categoria?: string
@@ -97,6 +97,7 @@ export default async function Home({ searchParams }: HomeProps) {
         initialProducts={products}
         initialPage={pageToRender.page}
         totalPages={pageToRender.totalPages}
+        filtersQuery={buildProductFiltersQuery(resolvedSearchParams).toString()}
       />
     </div>
   )
