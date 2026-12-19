@@ -1,4 +1,4 @@
-import { listProducts } from '@/lib/products'
+import { listCachedProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -6,6 +6,8 @@ import { buildProductFiltersQuery, buildProductsQuery } from '../(home)/home-pag
 import { ProductFilters } from '../(home)/product-filters'
 import { ProductList } from '../(home)/product-list'
 import { ProductSort } from '../(home)/product-sort'
+
+export const revalidate = 60
 
 interface ResolvedSearchParams {
   q?: string
@@ -42,7 +44,7 @@ async function fetchProductsPage(
   searchParams: ResolvedSearchParams,
   page: number,
 ) {
-  return listProducts({
+  return listCachedProducts({
     q: searchParams.q,
     categoria: searchParams.categoria,
     preco_max: parseOptionalNumber(searchParams.preco_max),

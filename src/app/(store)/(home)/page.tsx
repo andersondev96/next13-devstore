@@ -1,4 +1,4 @@
-import { listProducts } from '@/lib/products'
+import { listCachedProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import { ProductFilters } from './product-filters'
 import { ProductSort } from './product-sort'
@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   title: 'Home',
 }
 
+export const revalidate = 60
+
 function parseOptionalNumber(value?: string) {
   if (!value) return undefined
   const parsed = Number(value)
@@ -29,7 +31,7 @@ function parseOptionalNumber(value?: string) {
 }
 
 async function fetchProductsPage(searchParams: ResolvedSearchParams, page: number) {
-  return listProducts({
+  return listCachedProducts({
     categoria: searchParams.categoria,
     preco_max: parseOptionalNumber(searchParams.preco_max),
     preco_min: parseOptionalNumber(searchParams.preco_min),

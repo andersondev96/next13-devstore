@@ -1,16 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { getServerSession } from 'next-auth/next'
-import { AuthActions } from '@/features/auth/auth-actions'
+import { HeaderAuthActions } from '@/features/auth/header-auth-actions'
 import { CartWidget } from '@/features/cart/cart-widget'
 import { SearchForm } from '@/features/products/search-form'
-import { authOptions, socialProviders } from '@/lib/auth'
+import { socialProviders } from '@/lib/auth'
 import { Heart } from 'lucide-react'
 
-export async function Header() {
-  const session = await getServerSession(authOptions)
-
+export function Header() {
   return (
     <header className="sticky top-4 z-50 rounded-[28px] border border-white/10 bg-slate-900/70 px-4 py-3 shadow-card backdrop-blur-xl sm:px-6">
       <div className="flex flex-nowrap items-center gap-3 sm:gap-4 lg:gap-6">
@@ -51,7 +48,7 @@ export async function Header() {
           </Link>
           <CartWidget />
           <div className="hidden h-8 w-px bg-white/10 sm:block" />
-          <AuthActions user={session?.user} availableProviders={socialProviders} />
+          <HeaderAuthActions availableProviders={socialProviders} />
         </div>
       </div>
     </header>

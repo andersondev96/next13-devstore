@@ -12,6 +12,8 @@ interface ProductProps {
   }>
 }
 
+export const revalidate = 3600
+
 const getCachedProduct = unstableCache(
   (slug: string) => getProductBySlug(slug),
   ['product-by-slug'],

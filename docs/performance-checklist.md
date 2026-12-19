@@ -22,7 +22,10 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
 
 - [x] Eliminar chamadas HTTP internas entre Server Components e APIs de produtos.
   - [x] Compartilhar `listProducts` entre as páginas e a rota API.
-  - [ ] Manter as rotas API para chamadas externas ou do cliente.
+  - [x] Manter as rotas API para chamadas externas ou do cliente.
+    - As páginas de catálogo e busca usam `listProducts` diretamente no servidor.
+    - A rota `GET /api/products` continua disponível para carregamento progressivo e sugestões no cliente.
+    - As rotas de produto, avaliações, carrinho, wishlist, cadastro, checkout, autenticação e webhook Stripe continuam preservadas para seus consumidores HTTP.
   - [x] Evitar o fluxo página server → API interna → Prisma → banco.
 
 ## Renderização e acesso a dados
@@ -40,10 +43,12 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Bloquear conta, autenticação, avaliações, wishlist, busca e consulta de CEP durante suas requisições.
   - [x] Proteger botões de recuperação de erro contra múltiplos resets simultâneos.
 
-- [ ] Reduzir o escopo de `getServerSession`.
-  - [ ] Evitar chamar sessão no layout raiz para todas as páginas públicas.
-  - [ ] Restringir a leitura de sessão às páginas e componentes que realmente precisam dela.
-  - [ ] Reavaliar quais rotas podem usar cache ou pré-renderização.
+- [x] Reduzir o escopo de `getServerSession`.
+  - [x] Evitar chamar sessão no layout raiz para todas as páginas públicas.
+  - [x] Restringir a leitura de sessão às páginas e componentes que realmente precisam dela.
+  - [x] Reavaliar quais rotas podem usar cache ou pré-renderização.
+    - O `SessionProvider` ficou restrito ao segmento da loja, e o cabeçalho lê a sessão no cliente.
+    - Home, busca e produto usam cache revalidável; rotas protegidas e endpoints autenticados continuam dinâmicos.
 
 - [ ] Otimizar a página de conta e pedidos.
   - [ ] Executar em paralelo as consultas independentes de pedidos e usuário.

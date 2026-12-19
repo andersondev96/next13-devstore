@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Providers } from './providers'
 import { NavigationLoading } from './navigation-loading'
 import './globals.css'
 import { Toaster } from 'sonner'
@@ -27,10 +26,8 @@ export default function RootLayout({
   return (
     <html lang="pt" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="bg-slate-950 text-slate-50 antialiased">
-        <Providers>
-          <NavigationLoading />
-          {children}
-        </Providers>
+        <NavigationLoading />
+        {children}
         <Toaster richColors />
       </body>
     </html>

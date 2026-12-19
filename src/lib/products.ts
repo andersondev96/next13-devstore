@@ -1,5 +1,6 @@
 import legacyData from "@/app/api/products/data.json";
 import { prisma } from "@/lib/prisma";
+import { unstable_cache } from "next/cache";
 import type { Prisma } from "../../generated/prisma/client";
 import type { Product } from "@/data/types/product";
 
@@ -260,6 +261,28 @@ export async function listProducts(
     totalPages,
     total,
   };
+}
+
+const PRODUCT_LIST_REVALIDATE_SECONDS = 60;
+
+/**
+ * Cache usado somente pelas páginas públicas. As rotas API continuam usando
+ * `listProducts` diretamente para preservar respostas atuais para clientes
+ * externos e para o carregamento progressivo no navegador.
+ */
+export async function listCachedProducts(
+  options: ProductListOptions,
+): Promise<ProductListResult> {
+  if (IS_TEST) return listProducts(options);
+
+  return unstable_cache(
+    () => listProducts(options),
+    ["product-list", JSON.stringify(options)],
+    {
+      revalidate: PRODUCT_LIST_REVALIDATE_SECONDS,
+      tags: ["products"],
+    },
+  )();
 }
 
 function normalizeLimit(limit: number) {
