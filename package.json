@@ -15,7 +15,7 @@
     "start": "next start",
     "lint": "pnpm run lint:prod && pnpm run lint:test && pnpm run lint:e2e",
     "lint:prod": "eslint \"src/**/*.{js,jsx,ts,tsx}\" middleware.ts --ignore-pattern \"src/**/*.test.*\" --ignore-pattern \"src/**/__tests__/**\"",
-    "lint:test": "eslint \"tests/**/*.{js,jsx,ts,tsx}\" \"src/**/*.test.{js,jsx,ts,tsx}\"",
+    "lint:test": "eslint \"tests/**/*.{js,jsx,ts,tsx}\" \"src/**/*.test.{js,jsx,ts,tsx}\" \"src/**/__tests__/**/*.{js,jsx,ts,tsx}\"",
     "lint:e2e": "eslint \"cypress/**/*.{js,jsx,ts,tsx}\" cypress.config.ts"
   },
   "dependencies": {
@@ -27,7 +27,7 @@
     "bcryptjs": "^3.0.3",
     "cypress": "^13.9.0",
     "lucide-react": "^1.23.0",
-    "next": "^16.2.10",
+    "next": "16.2.10",
     "next-auth": "^4.24.14",
     "pg": "^8.12.0",
     "react": "^19.2.7",

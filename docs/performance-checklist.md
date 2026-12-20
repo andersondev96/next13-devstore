@@ -81,12 +81,12 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Corrigir eventuais erros TypeScript antes de reativar a validação.
   - [x] Manter `pnpm exec tsc --noEmit` como etapa obrigatória do CI.
 
-- [ ] Corrigir o script de lint.
-  - [ ] Substituir `next lint`, incompatível com o Next.js 16, por execução direta do ESLint.
-  - [ ] Alinhar `eslint-config-next` à versão do Next.js instalada.
-  - [ ] Excluir `generated/`, `.next/`, artefatos de build e arquivos temporários.
-  - [ ] Separar lint de código de produção, testes e testes E2E.
-  - [ ] Corrigir gradualmente os problemas de formatação e regras do ESLint.
+- [x] Corrigir o script de lint.
+  - [x] Substituir `next lint`, incompatível com o Next.js 16, por execução direta do ESLint.
+  - [x] Alinhar `eslint-config-next` à versão do Next.js instalada.
+  - [x] Excluir `generated/`, `.next/`, artefatos de build e arquivos temporários.
+  - [x] Separar lint de código de produção, testes e testes E2E.
+  - [x] Corrigir gradualmente os problemas de formatação e regras do ESLint.
 
 - [ ] Medir o build após cada alteração.
   - [ ] Registrar tempo total de build.
