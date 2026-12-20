@@ -12,7 +12,9 @@ vi.mock('@/context/cart-context', () => ({
 }))
 
 vi.mock('@/app/(store)/(home)/product-card', () => ({
-  ProductCard: ({ product }: { product: Product }) => <article>{product.title}</article>,
+  ProductCard: ({ product }: { product: Product }) => (
+    <article>{product.title}</article>
+  ),
 }))
 
 function product(id: number, title: string): Product {
@@ -105,7 +107,9 @@ describe('ProductList', () => {
     })
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith('/api/products?q=moletom&categoria=roupas&page=2')
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/products?q=moletom&categoria=roupas&page=2',
+    )
     expect(replaceState).not.toHaveBeenCalled()
     expect(screen.getByText('Moletom')).toBeInTheDocument()
   })
@@ -120,14 +124,18 @@ describe('ProductList', () => {
     )
 
     expect(screen.getByText('Você chegou ao fim')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Carregar mais' }),
+    ).not.toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it('busca a página seguinte ao rolar até o fim e não encadeia enquanto o sentinel continua visível', async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = String(input)
-      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'))
+      const page = Number(
+        new URL(url, 'http://localhost').searchParams.get('page'),
+      )
 
       return {
         ok: true,

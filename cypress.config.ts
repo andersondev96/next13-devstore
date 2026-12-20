@@ -1,9 +1,9 @@
-import { defineConfig } from "cypress";
+import { defineConfig } from 'cypress'
 
 export default defineConfig({
   projectId: 'nknd4u',
   e2e: {
-    baseUrl: "http://localhost:3000",
+    baseUrl: 'http://localhost:3000',
     // Rotas do Next.js em modo dev podem levar mais que o padrão (4s)
     // para compilar sob demanda na primeira visita. Timeouts maiores
     // evitam falso-negativo por lentidão de compilação, sem mascarar
@@ -22,4 +22,4 @@ export default defineConfig({
       // implement node event listeners here
     },
   },
-});
+})

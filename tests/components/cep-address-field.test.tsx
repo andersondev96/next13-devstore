@@ -2,9 +2,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { CepAddressField, type CepAddress } from '@/components/cep-address-field'
+import {
+  CepAddressField,
+  type CepAddress,
+} from '@/components/cep-address-field'
 
-function CepFieldHarness({ onAddressFound }: { onAddressFound: (address: CepAddress) => void }) {
+function CepFieldHarness({
+  onAddressFound,
+}: {
+  onAddressFound: (address: CepAddress) => void
+}) {
   const [cep, setCep] = useState('')
 
   return (
@@ -39,7 +46,9 @@ describe('CepAddressField', () => {
 
     render(<CepFieldHarness onAddressFound={onAddressFound} />)
 
-    fireEvent.change(screen.getByLabelText('CEP'), { target: { value: '01001000' } })
+    fireEvent.change(screen.getByLabelText('CEP'), {
+      target: { value: '01001000' },
+    })
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

@@ -1,4 +1,4 @@
-export { default } from "next-auth/middleware";
+export { default } from 'next-auth/middleware'
 
 // O middleware padrão do next-auth já redireciona usuários não autenticados
 // para `pages.signIn` (definido em `src/lib/auth.ts` como "/account"),
@@ -8,5 +8,5 @@ export { default } from "next-auth/middleware";
 //
 // Adicione aqui outras rotas que exigem usuário autenticado.
 export const config = {
-  matcher: ["/checkout/:path*", "/orders/:path*"],
-};
+  matcher: ['/checkout/:path*', '/orders/:path*'],
+}

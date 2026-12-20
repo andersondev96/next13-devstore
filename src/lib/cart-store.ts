@@ -1,24 +1,24 @@
-import "server-only";
+import 'server-only'
 
 export interface ServerCartItem {
-  productId: number;
-  title: string;
-  price: number;
-  image: string;
-  stock: number;
-  quantity: number;
-  size?: string;
+  productId: number
+  title: string
+  price: number
+  image: string
+  stock: number
+  quantity: number
+  size?: string
 }
 
 export interface ServerCartCoupon {
-  code: string;
-  type: "percentage" | "fixed";
-  value: number;
+  code: string
+  type: 'percentage' | 'fixed'
+  value: number
 }
 
 export interface ServerCart {
-  items: ServerCartItem[];
-  coupon: ServerCartCoupon | null;
+  items: ServerCartItem[]
+  coupon: ServerCartCoupon | null
 }
 
 /**
@@ -28,12 +28,12 @@ export interface ServerCart {
  * múltiplas instâncias). Para produção, substitua `cartsByUser` por uma
  * tabela real (ex: Prisma + Postgres) com uma chave única por `userId`.
  */
-const cartsByUser = new Map<string, ServerCart>();
+const cartsByUser = new Map<string, ServerCart>()
 
 export function getServerCart(userId: string): ServerCart {
-  return cartsByUser.get(userId) ?? { items: [], coupon: null };
+  return cartsByUser.get(userId) ?? { items: [], coupon: null }
 }
 
 export function saveServerCart(userId: string, cart: ServerCart): void {
-  cartsByUser.set(userId, cart);
+  cartsByUser.set(userId, cart)
 }

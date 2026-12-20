@@ -22,10 +22,15 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) {
-    return Response.json({ message: 'Faça login para usar a wishlist.' }, { status: 401 })
+    return Response.json(
+      { message: 'Faça login para usar a wishlist.' },
+      { status: 401 },
+    )
   }
 
-  const parsed = z.object({ productId: z.number().int().positive() }).safeParse(await request.json())
+  const parsed = z
+    .object({ productId: z.number().int().positive() })
+    .safeParse(await request.json())
   if (!parsed.success) {
     return Response.json({ message: 'Produto inválido.' }, { status: 400 })
   }
@@ -34,7 +39,10 @@ export async function POST(request: Request) {
     where: { externalId: parsed.data.productId },
   })
   if (!product) {
-    return Response.json({ message: 'Produto não encontrado.' }, { status: 404 })
+    return Response.json(
+      { message: 'Produto não encontrado.' },
+      { status: 404 },
+    )
   }
 
   const existing = await prisma.wishlistItem.findUnique({

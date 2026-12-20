@@ -142,7 +142,9 @@ export function ProductDetailsClient({ product }: ProductDetailsClientProps) {
               disabled
               className="mt-8 flex h-12 w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-800 font-semibold text-white opacity-50"
             >
-              {product.discontinued ? 'Produto indisponível' : 'Fora de estoque'}
+              {product.discontinued
+                ? 'Produto indisponível'
+                : 'Fora de estoque'}
             </button>
           )}
         </div>

@@ -10,25 +10,33 @@ import { LoadingSpinner } from '@/components/loading-spinner'
 import { requestNavigationLoading } from '@/app/navigation-loading'
 
 export function SearchForm() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
   const pathname = usePathname()
-  const urlQuery = searchParams.get('q')
+  const urlQuery = useSearchParams().get('q') ?? ''
+  const initialQuery = pathname === '/search' ? urlQuery : ''
 
-  const [query, setQuery] = useState(urlQuery ?? '')
+  return (
+    <SearchFormContent
+      key={`${pathname}?${urlQuery}`}
+      pathname={pathname}
+      initialQuery={initialQuery}
+    />
+  )
+}
+
+interface SearchFormContentProps {
+  pathname: string
+  initialQuery: string
+}
+
+function SearchFormContent({ pathname, initialQuery }: SearchFormContentProps) {
+  const router = useRouter()
+  const [query, setQuery] = useState(initialQuery)
   const [suggestions, setSuggestions] = useState<Product[]>([])
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false)
   const [isNavigating, startNavigation] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    // Sincroniza o input com a URL. Na página de busca, exibe a query.
-    // Em outras páginas, o campo é limpo. Isso evita que o termo de busca
-    // persista ao navegar para outras páginas, como a de um produto.
-    setQuery(pathname === '/search' ? urlQuery ?? '' : '')
-  }, [pathname, urlQuery])
 
   // Debounced effect for fetching suggestions
   useEffect(() => {
@@ -42,7 +50,9 @@ export function SearchForm() {
 
       setIsLoadingSuggestions(true)
       try {
-        const response = await fetch(`/api/products?q=${encodeURIComponent(query)}&limit=5`)
+        const response = await fetch(
+          `/api/products?q=${encodeURIComponent(query)}&limit=5`,
+        )
         const data = await response.json()
 
         setSuggestions(data.products)
@@ -167,7 +177,9 @@ export function SearchForm() {
           disabled={isNavigating}
         />
 
-        {isLoadingSuggestions && <LoadingSpinner className="absolute right-11 h-4 w-4 text-cyan-300" />}
+        {isLoadingSuggestions && (
+          <LoadingSpinner className="absolute right-11 h-4 w-4 text-cyan-300" />
+        )}
 
         {query && (
           <button
@@ -192,10 +204,11 @@ export function SearchForm() {
               >
                 <Link
                   href={`/product/${product.slug}`}
-                  className={`flex items-center gap-4 p-3 transition-colors ${highlightedIndex === index
-                    ? 'bg-slate-700'
-                    : 'hover:bg-slate-700/50'
-                    }`}
+                  className={`flex items-center gap-4 p-3 transition-colors ${
+                    highlightedIndex === index
+                      ? 'bg-slate-700'
+                      : 'hover:bg-slate-700/50'
+                  }`}
                   onMouseEnter={() => setHighlightedIndex(index)}
                   onClick={() => setIsSuggestionsOpen(false)}
                 >

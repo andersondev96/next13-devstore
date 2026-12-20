@@ -46,7 +46,10 @@ export default async function WishlistPage() {
         rate: product.rating,
         count: product.ratingCount,
       },
-      stock: product.variants.reduce((total, variant) => total + variant.stock, 0),
+      stock: product.variants.reduce(
+        (total, variant) => total + variant.stock,
+        0,
+      ),
       sizes: sizes.length > 0 ? sizes : undefined,
       category: product.category.slug,
     }

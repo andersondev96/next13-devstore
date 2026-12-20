@@ -1,7 +1,7 @@
 export default function StoreLayout({
-    children,
+  children,
 }: {
-    children: React.ReactNode
+  children: React.ReactNode
 }) {
-    return children
+  return children
 }

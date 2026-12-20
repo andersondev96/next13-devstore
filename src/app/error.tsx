@@ -43,7 +43,13 @@ export default function ErrorPage({
           disabled={isResetting}
           className="rounded-full bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-400"
         >
-          {isResetting ? <><LoadingSpinner className="h-4 w-4" /> Carregando...</> : 'Tentar novamente'}
+          {isResetting ? (
+            <>
+              <LoadingSpinner className="h-4 w-4" /> Carregando...
+            </>
+          ) : (
+            'Tentar novamente'
+          )}
         </button>
         <Link
           href="/"

@@ -42,11 +42,14 @@ export default async function CheckoutPage({
   ) {
     let checkoutSession: Stripe.Checkout.Session | null = null
     try {
-      checkoutSession = await getStripe().checkout.sessions.retrieve(params.session_id)
+      checkoutSession = await getStripe().checkout.sessions.retrieve(
+        params.session_id,
+      )
     } catch (error) {
       if (!(error instanceof Stripe.errors.StripeError)) throw error
       console.error('Não foi possível verificar o checkout Stripe.', error)
-      paymentVerificationError = 'Não foi possível confirmar o pagamento agora. Atualize a página ou consulte seus pedidos.'
+      paymentVerificationError =
+        'Não foi possível confirmar o pagamento agora. Atualize a página ou consulte seus pedidos.'
     }
 
     if (
@@ -55,15 +58,25 @@ export default async function CheckoutPage({
     ) {
       initialOrderId = checkoutSession.metadata.publicId
       if (checkoutSession.payment_status === 'paid') {
-        const updatedOrders = await updateStoredOrderPaymentStatus(initialOrderId, 'PAID')
+        const updatedOrders = await updateStoredOrderPaymentStatus(
+          initialOrderId,
+          'PAID',
+        )
         if (updatedOrders === 0) {
-          throw new Error('O pedido associado ao pagamento Stripe não foi encontrado.')
+          throw new Error(
+            'O pedido associado ao pagamento Stripe não foi encontrado.',
+          )
         }
         saveServerCart(session.user.id, { items: [], coupon: null })
       } else if (checkoutSession.status === 'expired') {
-        const updatedOrders = await updateStoredOrderPaymentStatus(initialOrderId, 'CANCELED')
+        const updatedOrders = await updateStoredOrderPaymentStatus(
+          initialOrderId,
+          'CANCELED',
+        )
         if (updatedOrders === 0) {
-          throw new Error('O pedido associado à sessão Stripe expirada não foi encontrado.')
+          throw new Error(
+            'O pedido associado à sessão Stripe expirada não foi encontrado.',
+          )
         }
       } else {
         paymentPending = checkoutSession.status === 'complete'

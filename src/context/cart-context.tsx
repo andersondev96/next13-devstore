@@ -260,8 +260,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
+    const syncState = serverSyncRef.current
+
     return () => {
-      const syncState = serverSyncRef.current
       if (syncState.timeoutId) clearTimeout(syncState.timeoutId)
       void flushServerCartSync()
     }
@@ -365,7 +366,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } else {
       writeGuestCart({ items, coupon })
     }
-  }, [items, coupon, isLoading, session?.user?.id, scheduleServerCartSync, status])
+  }, [
+    items,
+    coupon,
+    isLoading,
+    session?.user?.id,
+    scheduleServerCartSync,
+    status,
+  ])
 
   // Sem `size`: soma a quantidade de TODAS as variações do produto (usado
   // para checar o estoque total, já que o estoque é do produto, não do
@@ -389,14 +397,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Cada variação (tamanho) vira uma linha própria no carrinho, mas todas
   // dividem o mesmo estoque do produto.
   const addOrUpdateItem = useCallback(
-    ({
-      productId,
-      title,
-      price,
-      image,
-      stock,
-      size,
-    }: AddOrUpdateItemInput) => {
+    ({ productId, title, price, image, stock, size }: AddOrUpdateItemInput) => {
       setItems((state) => {
         const otherLinesQuantity = state.reduce(
           (sum, item) =>
@@ -415,13 +416,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
           return state.map((item, index) =>
             index === existingIndex
               ? {
-                ...item,
-                title,
-                price,
-                image,
-                stock,
-                quantity: Math.min(item.quantity + 1, maxForThisLine),
-              }
+                  ...item,
+                  title,
+                  price,
+                  image,
+                  stock,
+                  quantity: Math.min(item.quantity + 1, maxForThisLine),
+                }
               : item,
           )
         }
@@ -539,11 +540,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     ],
   )
 
-  return (
-    <CartContext.Provider value={value}>
-      {children}
-    </CartContext.Provider>
-  )
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 export function useCart() {

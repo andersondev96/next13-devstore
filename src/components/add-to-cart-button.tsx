@@ -79,17 +79,22 @@ export function AddToCartButton({
       disabled={isDisabled}
       className={twMerge(
         className,
-        isDisabled && 'cursor-not-allowed bg-slate-800 opacity-50 hover:bg-slate-800',
+        isDisabled &&
+          'cursor-not-allowed bg-slate-800 opacity-50 hover:bg-slate-800',
       )}
       {...props}
     >
-      {unavailable
-        ? 'Produto indisponível'
-        : isPending
-        ? <><LoadingSpinner className="h-4 w-4" /> Adicionando...</>
-        : isOutOfStock
-          ? 'Fora de estoque'
-        : idleLabel}
+      {unavailable ? (
+        'Produto indisponível'
+      ) : isPending ? (
+        <>
+          <LoadingSpinner className="h-4 w-4" /> Adicionando...
+        </>
+      ) : isOutOfStock ? (
+        'Fora de estoque'
+      ) : (
+        idleLabel
+      )}
     </Button>
   )
 }

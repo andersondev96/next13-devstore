@@ -24,7 +24,8 @@ export function WishlistContent({ products }: { products: Product[] }) {
           </h1>
         </div>
         <span className="rounded-full bg-pink-500/15 px-4 py-2 text-sm font-semibold text-pink-300 ring-1 ring-inset ring-pink-400/20">
-          {visibleProducts.length} produto{visibleProducts.length === 1 ? '' : 's'}
+          {visibleProducts.length} produto
+          {visibleProducts.length === 1 ? '' : 's'}
         </span>
       </div>
 
@@ -33,9 +34,12 @@ export function WishlistContent({ products }: { products: Product[] }) {
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-pink-500/10 text-pink-300 ring-1 ring-pink-400/20">
             <Heart className="h-8 w-8" />
           </div>
-          <h2 className="mt-5 text-xl font-semibold text-white">Sua wishlist está vazia</h2>
+          <h2 className="mt-5 text-xl font-semibold text-white">
+            Sua wishlist está vazia
+          </h2>
           <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
-            Explore a coleção e toque no coração dos produtos que você quer comprar depois.
+            Explore a coleção e toque no coração dos produtos que você quer
+            comprar depois.
           </p>
           <Link
             href="/"

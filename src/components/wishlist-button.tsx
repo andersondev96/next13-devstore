@@ -25,7 +25,9 @@ export function WishlistButton({
 
   function handleClick() {
     if (status !== 'authenticated') {
-      signIn(undefined, { callbackUrl: window.location.pathname + window.location.search })
+      signIn(undefined, {
+        callbackUrl: window.location.pathname + window.location.search,
+      })
       return
     }
     void toggleProduct(productId)
@@ -52,7 +54,10 @@ export function WishlistButton({
       {isLoading || (status === 'authenticated' && !isInitialized) ? (
         <LoadingSpinner className="h-5 w-5" />
       ) : (
-        <Heart className="h-5 w-5" fill={isWishlisted ? 'currentColor' : 'none'} />
+        <Heart
+          className="h-5 w-5"
+          fill={isWishlisted ? 'currentColor' : 'none'}
+        />
       )}
       {showLabel && (
         <span className={twMerge('text-sm font-semibold', labelClassName)}>

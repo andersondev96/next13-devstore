@@ -9,7 +9,10 @@ export default function HomeLoading() {
       className="flex flex-col gap-8"
     >
       <span className="sr-only">Carregando produtos...</span>
-      <div className="flex items-center gap-2 text-sm text-slate-400"><LoadingSpinner className="h-4 w-4 text-cyan-300" /> Carregando produtos...</div>
+      <div className="flex items-center gap-2 text-sm text-slate-400">
+        <LoadingSpinner className="h-4 w-4 text-cyan-300" /> Carregando
+        produtos...
+      </div>
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-[86px] w-full" />

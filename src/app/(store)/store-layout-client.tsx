@@ -24,7 +24,9 @@ export function StoreLayoutClient({
   }
 
   const isCatalogPage =
-    pathname === '/' || pathname === '/search' || pathname.startsWith('/product/')
+    pathname === '/' ||
+    pathname === '/search' ||
+    pathname.startsWith('/product/')
   const needsCart =
     isCatalogPage ||
     pathname === '/cart' ||

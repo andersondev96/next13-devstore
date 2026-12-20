@@ -1,25 +1,25 @@
-"use server";
+'use server'
 
-import { z } from "zod";
-import { validateProductQuantity } from "@/lib/products";
+import { z } from 'zod'
+import { validateProductQuantity } from '@/lib/products'
 
 const changeQuantityInputSchema = z.object({
   productId: z.number().int().positive(),
   quantity: z.number().int().min(0),
-});
+})
 
 export interface ChangeCartItemQuantityResult {
-  success: boolean;
-  message: string;
+  success: boolean
+  message: string
   product?: {
-    id: number;
-    title: string;
-    price: number;
-    image: string;
-    stock: number;
-    discontinued?: boolean;
-  };
-  quantity: number;
+    id: number
+    title: string
+    price: number
+    image: string
+    stock: number
+    discontinued?: boolean
+  }
+  quantity: number
 }
 
 /**
@@ -34,36 +34,36 @@ export async function changeCartItemQuantityAction(
   productId: number,
   quantity: number,
 ): Promise<ChangeCartItemQuantityResult> {
-  const parsed = changeQuantityInputSchema.safeParse({ productId, quantity });
+  const parsed = changeQuantityInputSchema.safeParse({ productId, quantity })
 
   if (!parsed.success) {
     return {
       success: false,
-      message: "Quantidade inválida.",
+      message: 'Quantidade inválida.',
       quantity: 0,
-    };
+    }
   }
 
   const productResult = await validateProductQuantity(
     parsed.data.productId,
     parsed.data.quantity,
-  );
+  )
 
   if (!productResult.product) {
     return {
       success: false,
-      message: "Produto não encontrado.",
+      message: 'Produto não encontrado.',
       quantity: 0,
-    };
+    }
   }
 
   if (productResult.product.discontinued && parsed.data.quantity > 0) {
     return {
       success: false,
-      message: "Produto indisponível.",
+      message: 'Produto indisponível.',
       product: productResult.product,
       quantity: 0,
-    };
+    }
   }
 
   if (parsed.data.quantity > productResult.product.stock) {
@@ -72,18 +72,18 @@ export async function changeCartItemQuantityAction(
       message: `Quantidade indisponível. Restam apenas ${productResult.product.stock} unidade(s) em estoque.`,
       product: productResult.product,
       quantity: productResult.product.stock,
-    };
+    }
   }
 
   return {
     success: true,
     message:
       parsed.data.quantity === 0
-        ? "Produto removido do carrinho."
-        : "Carrinho atualizado.",
-      product: productResult.product,
+        ? 'Produto removido do carrinho.'
+        : 'Carrinho atualizado.',
+    product: productResult.product,
     quantity: parsed.data.quantity,
-  };
+  }
 }
 
 /**
@@ -94,7 +94,7 @@ export async function addToCartAction(
   productId: number,
   currentQuantityInCart: number,
 ): Promise<ChangeCartItemQuantityResult> {
-  return changeCartItemQuantityAction(productId, currentQuantityInCart + 1);
+  return changeCartItemQuantityAction(productId, currentQuantityInCart + 1)
 }
 
 /**
@@ -104,5 +104,5 @@ export async function addToCartAction(
 export async function removeFromCartAction(
   productId: number,
 ): Promise<ChangeCartItemQuantityResult> {
-  return changeCartItemQuantityAction(productId, 0);
+  return changeCartItemQuantityAction(productId, 0)
 }

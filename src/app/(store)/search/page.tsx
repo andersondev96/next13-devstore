@@ -2,7 +2,10 @@ import { listCachedProducts } from '@/lib/products'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { buildProductFiltersQuery, buildProductsQuery } from '../(home)/home-page-utils'
+import {
+  buildProductFiltersQuery,
+  buildProductsQuery,
+} from '../(home)/home-page-utils'
 import { ProductFilters } from '../(home)/product-filters'
 import { ProductList } from '../(home)/product-list'
 import { ProductSort } from '../(home)/product-sort'
@@ -66,7 +69,10 @@ export default async function SearchPage({ searchParams }: SearchProps) {
 
   const requestedPage = Number(resolvedSearchParams.page) || 1
 
-  const pageToRender = await fetchProductsPage(resolvedSearchParams, requestedPage)
+  const pageToRender = await fetchProductsPage(
+    resolvedSearchParams,
+    requestedPage,
+  )
   const products = pageToRender.products
 
   const filterLabels: Record<string, string> = {
@@ -115,11 +121,16 @@ export default async function SearchPage({ searchParams }: SearchProps) {
 
       {pageToRender.total > 0 ? (
         <ProductList
-          key={buildProductsQuery(resolvedSearchParams, pageToRender.page).toString()}
+          key={buildProductsQuery(
+            resolvedSearchParams,
+            pageToRender.page,
+          ).toString()}
           initialProducts={products}
           initialPage={pageToRender.page}
           totalPages={pageToRender.totalPages}
-          filtersQuery={buildProductFiltersQuery(resolvedSearchParams).toString()}
+          filtersQuery={buildProductFiltersQuery(
+            resolvedSearchParams,
+          ).toString()}
         />
       ) : (
         <div className="flex h-96 flex-col items-center justify-center gap-4 text-center">

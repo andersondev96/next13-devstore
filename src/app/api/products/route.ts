@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { listProducts } from "@/lib/products";
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { listProducts } from '@/lib/products'
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic'
 
 const searchParamsSchema = z.object({
   q: z.string().optional(),
@@ -13,11 +13,11 @@ const searchParamsSchema = z.object({
   sort: z.string().optional(),
   page: z.coerce.number().min(1).optional().default(1),
   limit: z.coerce.number().min(1).max(50).optional(),
-});
+})
 
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
+    const searchParams = request.nextUrl.searchParams
     const {
       q,
       categoria,
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       sort,
       page,
       limit,
-    } = searchParamsSchema.parse(Object.fromEntries(searchParams));
+    } = searchParamsSchema.parse(Object.fromEntries(searchParams))
 
     return NextResponse.json(
       await listProducts({
@@ -40,25 +40,25 @@ export async function GET(request: NextRequest) {
         page,
         limit: limit ?? 9,
       }),
-    );
+    )
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json(error.flatten(), { status: 400 });
+      return NextResponse.json(error.flatten(), { status: 400 })
     }
 
-    console.error("GET /api/products failed", error);
+    console.error('GET /api/products failed', error)
 
     const details =
-      process.env.NODE_ENV === "development" && error instanceof Error
+      process.env.NODE_ENV === 'development' && error instanceof Error
         ? error.message
-        : undefined;
+        : undefined
 
     return NextResponse.json(
       {
-        message: "Não foi possível carregar os produtos.",
+        message: 'Não foi possível carregar os produtos.',
         ...(details ? { details } : {}),
       },
       { status: 500 },
-    );
+    )
   }
 }

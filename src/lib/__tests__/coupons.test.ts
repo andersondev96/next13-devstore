@@ -1,13 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { validateCoupon } from '@/lib/coupons'
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   findFirst: vi.fn(),
   syncStripeCoupons: vi.fn(),
-}));
+}))
 
-vi.mock("server-only", () => ({}));
-vi.mock("@/lib/prisma", () => ({
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/prisma', () => ({
   prisma: {
     couponPromotionCode: {
       findUnique: mocks.findUnique,
@@ -16,41 +18,39 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.findFirst,
     },
   },
-}));
-vi.mock("@/lib/stripe-coupons", () => ({
+}))
+vi.mock('@/lib/stripe-coupons', () => ({
   syncStripeCoupons: mocks.syncStripeCoupons,
-}));
+}))
 
-import { validateCoupon } from "@/lib/coupons";
-
-describe("validateCoupon", () => {
+describe('validateCoupon', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.findUnique.mockResolvedValue(null);
-    mocks.findFirst.mockResolvedValue(null);
-  });
+    vi.clearAllMocks()
+    mocks.findUnique.mockResolvedValue(null)
+    mocks.findFirst.mockResolvedValue(null)
+  })
 
-  it("only accepts promotion codes synchronized from Stripe", async () => {
-    const result = await validateCoupon("LOCALONLY", 100);
+  it('only accepts promotion codes synchronized from Stripe', async () => {
+    const result = await validateCoupon('LOCALONLY', 100)
 
-    expect(result).toEqual({ success: false, message: "Cupom inválido." });
-    expect(mocks.syncStripeCoupons).toHaveBeenCalledOnce();
+    expect(result).toEqual({ success: false, message: 'Cupom inválido.' })
+    expect(mocks.syncStripeCoupons).toHaveBeenCalledOnce()
     expect(mocks.findUnique).toHaveBeenCalledWith({
-      where: { code: "LOCALONLY" },
+      where: { code: 'LOCALONLY' },
       include: { coupon: true },
-    });
-  });
+    })
+  })
 
-  it("returns the Stripe promotion code ID and its discount", async () => {
+  it('returns the Stripe promotion code ID and its discount', async () => {
     mocks.findUnique.mockResolvedValue({
-      code: "BEMVINDO10",
+      code: 'BEMVINDO10',
       active: true,
       expiresAt: null,
       maxRedemptions: null,
       timesRedeemed: 0,
       minimumAmount: null,
       minimumAmountCurrency: null,
-      stripePromotionCodeId: "promo_stripe",
+      stripePromotionCodeId: 'promo_stripe',
       coupon: {
         valid: true,
         redeemBy: null,
@@ -60,26 +60,26 @@ describe("validateCoupon", () => {
         amountOff: null,
         currency: null,
       },
-    });
+    })
 
-    await expect(validateCoupon("bemvindo10", 120)).resolves.toMatchObject({
+    await expect(validateCoupon('bemvindo10', 120)).resolves.toMatchObject({
       success: true,
-      coupon: { code: "BEMVINDO10", type: "percentage", value: 10 },
+      coupon: { code: 'BEMVINDO10', type: 'percentage', value: 10 },
       discount: 14.99,
-      stripePromotionCodeId: "promo_stripe",
-    });
-  });
+      stripePromotionCodeId: 'promo_stripe',
+    })
+  })
 
-  it("enforces the Stripe promotion code minimum purchase", async () => {
+  it('enforces the Stripe promotion code minimum purchase', async () => {
     mocks.findUnique.mockResolvedValue({
-      code: "MINIMO",
+      code: 'MINIMO',
       active: true,
       expiresAt: null,
       maxRedemptions: null,
       timesRedeemed: 0,
       minimumAmount: 13000,
-      minimumAmountCurrency: "brl",
-      stripePromotionCodeId: "promo_minimum",
+      minimumAmountCurrency: 'brl',
+      stripePromotionCodeId: 'promo_minimum',
       coupon: {
         valid: true,
         redeemBy: null,
@@ -89,17 +89,17 @@ describe("validateCoupon", () => {
         amountOff: null,
         currency: null,
       },
-    });
+    })
 
-    await expect(validateCoupon("MINIMO", 99.99)).resolves.toEqual({
+    await expect(validateCoupon('MINIMO', 99.99)).resolves.toEqual({
       success: false,
-      message: "Este cupom exige um subtotal mínimo de R$ 130,00.",
-    });
-  });
+      message: 'Este cupom exige um subtotal mínimo de R$ 130,00.',
+    })
+  })
 
-  it("rejects a first-purchase promotion for an account with a paid order", async () => {
+  it('rejects a first-purchase promotion for an account with a paid order', async () => {
     mocks.findUnique.mockResolvedValue({
-      code: "PRIMEIRACOMPRA",
+      code: 'PRIMEIRACOMPRA',
       active: true,
       expiresAt: null,
       maxRedemptions: null,
@@ -107,7 +107,7 @@ describe("validateCoupon", () => {
       firstTimeTransaction: true,
       minimumAmount: null,
       minimumAmountCurrency: null,
-      stripePromotionCodeId: "promo_first_order",
+      stripePromotionCodeId: 'promo_first_order',
       coupon: {
         valid: true,
         redeemBy: null,
@@ -117,27 +117,27 @@ describe("validateCoupon", () => {
         amountOff: null,
         currency: null,
       },
-    });
-    mocks.findFirst.mockResolvedValue({ id: "paid-order" });
+    })
+    mocks.findFirst.mockResolvedValue({ id: 'paid-order' })
 
     await expect(
-      validateCoupon("PRIMEIRACOMPRA", 100, "user-1"),
+      validateCoupon('PRIMEIRACOMPRA', 100, 'user-1'),
     ).resolves.toEqual({
       success: false,
-      message: "Este cupom é válido somente na primeira compra.",
-    });
+      message: 'Este cupom é válido somente na primeira compra.',
+    })
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: {
-        userId: "user-1",
-        status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+        userId: 'user-1',
+        status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] },
       },
       select: { id: true },
-    });
-  });
+    })
+  })
 
-  it("requires a signed-in account to validate first-purchase promotions", async () => {
+  it('requires a signed-in account to validate first-purchase promotions', async () => {
     mocks.findUnique.mockResolvedValue({
-      code: "PRIMEIRACOMPRA",
+      code: 'PRIMEIRACOMPRA',
       active: true,
       expiresAt: null,
       maxRedemptions: null,
@@ -145,7 +145,7 @@ describe("validateCoupon", () => {
       firstTimeTransaction: true,
       minimumAmount: null,
       minimumAmountCurrency: null,
-      stripePromotionCodeId: "promo_first_order",
+      stripePromotionCodeId: 'promo_first_order',
       coupon: {
         valid: true,
         redeemBy: null,
@@ -155,12 +155,12 @@ describe("validateCoupon", () => {
         amountOff: null,
         currency: null,
       },
-    });
+    })
 
-    await expect(validateCoupon("PRIMEIRACOMPRA", 100)).resolves.toEqual({
+    await expect(validateCoupon('PRIMEIRACOMPRA', 100)).resolves.toEqual({
       success: false,
-      message: "Entre na sua conta para usar este cupom de primeira compra.",
-    });
-    expect(mocks.findFirst).not.toHaveBeenCalled();
-  });
-});
+      message: 'Entre na sua conta para usar este cupom de primeira compra.',
+    })
+    expect(mocks.findFirst).not.toHaveBeenCalled()
+  })
+})

@@ -24,7 +24,6 @@ vi.mock('sonner', () => ({
 
 // Evita depender da implementação real de Button (que importa `@/shared/lib/cn`).
 vi.mock('@/shared/ui/components/button', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Button: (props: any) => <button {...props} />,
 }))
 
@@ -42,7 +41,9 @@ const baseProps = {
   stock: 5,
 }
 
-function mockProductResult(overrides: Partial<Awaited<ReturnType<typeof addToCartAction>>> = {}) {
+function mockProductResult(
+  overrides: Partial<Awaited<ReturnType<typeof addToCartAction>>> = {},
+) {
   return {
     success: true,
     message: 'Carrinho atualizado.',
@@ -90,7 +91,9 @@ describe('AddToCartButton', () => {
   it('respeita a prop `disabled` vinda de fora, mesmo com estoque disponível', () => {
     render(<AddToCartButton {...baseProps} disabled />)
 
-    expect(screen.getByRole('button', { name: 'Adicionar ao carrinho' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    ).toBeDisabled()
   })
 
   it('adiciona o produto ao carrinho e mostra toast de sucesso ao clicar', async () => {
@@ -100,7 +103,9 @@ describe('AddToCartButton', () => {
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     expect(addToCartActionMock).toHaveBeenCalledWith(baseProps.productId, 0)
 
@@ -127,7 +132,9 @@ describe('AddToCartButton', () => {
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} productSize="M" />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     await waitFor(() => {
       expect(addOrUpdateItemMock).toHaveBeenCalledWith(
@@ -156,7 +163,9 @@ describe('AddToCartButton', () => {
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     await waitFor(() => {
       expect(addOrUpdateItemMock).toHaveBeenCalledWith(
@@ -184,7 +193,9 @@ describe('AddToCartButton', () => {
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} productSize="G" />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     await waitFor(() => {
       expect(addOrUpdateItemMock).toHaveBeenCalledWith({
@@ -205,14 +216,17 @@ describe('AddToCartButton', () => {
   it('mostra toast de erro e não adiciona o item quando a action falha', async () => {
     addToCartActionMock.mockResolvedValue({
       success: false,
-      message: 'Quantidade indisponível. Restam apenas 0 unidade(s) em estoque.',
+      message:
+        'Quantidade indisponível. Restam apenas 0 unidade(s) em estoque.',
       quantity: 0,
     })
 
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -225,7 +239,9 @@ describe('AddToCartButton', () => {
   })
 
   it('mostra "Adicionando..." e desabilita o botão enquanto a requisição está pendente', async () => {
-    let resolveAction: (value: Awaited<ReturnType<typeof addToCartAction>>) => void = () => { }
+    let resolveAction: (
+      value: Awaited<ReturnType<typeof addToCartAction>>,
+    ) => void = () => {}
     addToCartActionMock.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -236,7 +252,9 @@ describe('AddToCartButton', () => {
     const user = userEvent.setup()
     render(<AddToCartButton {...baseProps} />)
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao carrinho' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+    )
 
     const pendingButton = screen.getByRole('button', { name: 'Adicionando...' })
     expect(pendingButton).toBeDisabled()
@@ -244,7 +262,9 @@ describe('AddToCartButton', () => {
     resolveAction(mockProductResult())
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Adicionar ao carrinho' })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: 'Adicionar ao carrinho' }),
+      ).toBeEnabled()
     })
   })
 })

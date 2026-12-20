@@ -14,9 +14,6 @@ export function HeaderAuthActions({
   const { data: session } = useSession()
 
   return (
-    <AuthActions
-      user={session?.user}
-      availableProviders={availableProviders}
-    />
+    <AuthActions user={session?.user} availableProviders={availableProviders} />
   )
 }

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from '@/lib/prisma'
 
 /**
  * Verifica se a aplicação consegue se conectar e executar uma query
@@ -7,10 +7,10 @@ import { prisma } from "@/lib/prisma";
  */
 export async function checkDatabaseConnection(): Promise<boolean> {
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    return true;
+    await prisma.$queryRaw`SELECT 1`
+    return true
   } catch (error) {
-    console.error("Falha na conexão com o banco de dados:", error);
-    return false;
+    console.error('Falha na conexão com o banco de dados:', error)
+    return false
   }
 }

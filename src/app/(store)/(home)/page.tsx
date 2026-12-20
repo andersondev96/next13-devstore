@@ -30,7 +30,10 @@ function parseOptionalNumber(value?: string) {
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
-async function fetchProductsPage(searchParams: ResolvedSearchParams, page: number) {
+async function fetchProductsPage(
+  searchParams: ResolvedSearchParams,
+  page: number,
+) {
   return listCachedProducts({
     categoria: searchParams.categoria,
     preco_max: parseOptionalNumber(searchParams.preco_max),
@@ -46,10 +49,15 @@ export default async function Home({ searchParams }: HomeProps) {
   const resolvedSearchParams = await searchParams
 
   const requestedPage = Number(resolvedSearchParams.page) || 1
-  const pageToRender = await fetchProductsPage(resolvedSearchParams, requestedPage)
+  const pageToRender = await fetchProductsPage(
+    resolvedSearchParams,
+    requestedPage,
+  )
 
   const products = Array.from(
-    new Map(pageToRender.products.map((product) => [product.id, product])).values(),
+    new Map(
+      pageToRender.products.map((product) => [product.id, product]),
+    ).values(),
   )
 
   // Coloca os produtos indisponíveis no final da lista
@@ -95,7 +103,10 @@ export default async function Home({ searchParams }: HomeProps) {
       </div>
 
       <ProductList
-        key={buildProductsQuery(resolvedSearchParams, pageToRender.page).toString()}
+        key={buildProductsQuery(
+          resolvedSearchParams,
+          pageToRender.page,
+        ).toString()}
         initialProducts={products}
         initialPage={pageToRender.page}
         totalPages={pageToRender.totalPages}

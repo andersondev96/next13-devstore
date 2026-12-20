@@ -93,7 +93,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
             <div className="mt-8">
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />
-                <span className="text-xs uppercase tracking-[0.2em] text-slate-500">ou</span>
+                <span className="text-xs uppercase tracking-[0.2em] text-slate-500">
+                  ou
+                </span>
                 <div className="h-px flex-1 bg-white/10" />
               </div>
 
@@ -111,10 +113,11 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
     )
   }
 
-  const [{ orders: recentOrders, activeTotal }, accountUser] = await Promise.all([
-    getAccountOrderSummary(session.user.id),
-    findUserById(session.user.id),
-  ])
+  const [{ orders: recentOrders, activeTotal }, accountUser] =
+    await Promise.all([
+      getAccountOrderSummary(session.user.id),
+      findUserById(session.user.id),
+    ])
 
   const publicAccountUser = accountUser
     ? { ...toPublicStoredUser(accountUser), password: '' }
@@ -163,18 +166,22 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       </Card>
 
       <section className="space-y-4">
-        <AccountPageContent initialUser={publicAccountUser ?? {
-          id: session.user.id,
-          name: session.user.name ?? 'Cliente Lumen',
-          email: session.user.email ?? '',
-          password: '',
-          image: session.user.image ?? null,
-          createdAt: new Date().toISOString(),
-          addresses: [],
-          pendingEmail: null,
-          emailVerificationPending: false,
-          emailVerificationSentAt: null,
-        }} />
+        <AccountPageContent
+          initialUser={
+            publicAccountUser ?? {
+              id: session.user.id,
+              name: session.user.name ?? 'Cliente Lumen',
+              email: session.user.email ?? '',
+              password: '',
+              image: session.user.image ?? null,
+              createdAt: new Date().toISOString(),
+              addresses: [],
+              pendingEmail: null,
+              emailVerificationPending: false,
+              emailVerificationSentAt: null,
+            }
+          }
+        />
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SectionTitle
@@ -205,7 +212,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                     </p>
                   </div>
                   <div className="space-y-1.5 text-left sm:text-right">
-                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusStyles[order.status]}`}>
+                    <span
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusStyles[order.status]}`}
+                    >
                       {order.status}
                     </span>
                     <p className="text-sm text-slate-300">
@@ -254,7 +263,8 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                               {item.name}
                             </p>
                             <p className="mt-1 text-sm text-slate-400">
-                              Quantidade: {item.quantity}{item.size ? ` · Tamanho: ${item.size}` : ''}
+                              Quantidade: {item.quantity}
+                              {item.size ? ` · Tamanho: ${item.size}` : ''}
                             </p>
                           </div>
                         </div>

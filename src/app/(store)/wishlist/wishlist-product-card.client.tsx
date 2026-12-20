@@ -84,7 +84,9 @@ export function WishlistProductCard({ product }: { product: Product }) {
                   key={size}
                   type="button"
                   onClick={() =>
-                    setSelectedSize((current) => current === size ? null : size)
+                    setSelectedSize((current) =>
+                      current === size ? null : size,
+                    )
                   }
                   aria-pressed={selectedSize === size}
                   className={`flex h-9 min-w-10 items-center justify-center rounded-full border px-3 text-sm font-semibold transition ${
@@ -100,8 +102,8 @@ export function WishlistProductCard({ product }: { product: Product }) {
           </div>
         )}
 
-        {!isUnavailable && (
-          hasSizes && !selectedSize ? (
+        {!isUnavailable &&
+          (hasSizes && !selectedSize ? (
             <button
               type="button"
               disabled
@@ -121,8 +123,7 @@ export function WishlistProductCard({ product }: { product: Product }) {
               onSuccess={() => void toggleProduct(product.id)}
               className="h-11 w-full bg-brand-500 text-sm text-white hover:bg-brand-400"
             />
-          )
-        )}
+          ))}
       </div>
     </article>
   )

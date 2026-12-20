@@ -1,7 +1,7 @@
 'use client'
 
-import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { LoadingSpinner } from '@/components/loading-spinner'
 
 const NAVIGATION_START_EVENT = 'lumen:navigation-start'
@@ -13,13 +13,7 @@ export function requestNavigationLoading() {
 }
 
 function NavigationLoadingIndicator() {
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
   const [isNavigating, setIsNavigating] = useState(false)
-
-  useEffect(() => {
-    setIsNavigating(false)
-  }, [pathname, searchParams])
 
   useEffect(() => {
     let timeoutId: number | undefined
@@ -32,7 +26,8 @@ function NavigationLoadingIndicator() {
 
     function handleLinkClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0) return
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
 
       const target = event.target
       if (!(target instanceof Element)) return
@@ -44,8 +39,17 @@ function NavigationLoadingIndicator() {
 
       const destination = new URL(link.href, window.location.href)
       if (destination.origin !== window.location.origin) return
-      if (destination.pathname === window.location.pathname && destination.search === window.location.search) return
-      if (destination.hash && destination.pathname === window.location.pathname && destination.search === window.location.search) return
+      if (
+        destination.pathname === window.location.pathname &&
+        destination.search === window.location.search
+      )
+        return
+      if (
+        destination.hash &&
+        destination.pathname === window.location.pathname &&
+        destination.search === window.location.search
+      )
+        return
 
       startLoading()
     }
@@ -59,7 +63,10 @@ function NavigationLoadingIndicator() {
 
     return () => {
       document.removeEventListener('click', handleLinkClick, true)
-      window.removeEventListener(NAVIGATION_START_EVENT, handleNavigationRequest)
+      window.removeEventListener(
+        NAVIGATION_START_EVENT,
+        handleNavigationRequest,
+      )
       if (timeoutId) window.clearTimeout(timeoutId)
     }
   }, [])
@@ -84,7 +91,15 @@ function NavigationLoadingIndicator() {
 export function NavigationLoading() {
   return (
     <Suspense fallback={null}>
-      <NavigationLoadingIndicator />
+      <NavigationLoadingRoute />
     </Suspense>
   )
+}
+
+function NavigationLoadingRoute() {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const routeKey = `${pathname}?${searchParams.toString()}`
+
+  return <NavigationLoadingIndicator key={routeKey} />
 }
