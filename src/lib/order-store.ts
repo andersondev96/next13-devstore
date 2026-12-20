@@ -1,7 +1,6 @@
 import "server-only";
 import data from "@/app/api/products/data.json";
 import { prisma } from "@/lib/prisma";
-import { getStripe } from "@/lib/stripe";
 import { toStoredOrderStatus, type StoredOrderStatus } from "@/lib/order-status";
 
 export interface StoredOrderItem {
@@ -26,6 +25,20 @@ export interface StoredOrder {
   subtotal: number;
   discount: number;
   shipping: number;
+}
+
+export interface OrdersPage {
+  orders: StoredOrder[];
+  total: number;
+  activeTotal: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface OrdersPageOptions {
+  page?: number;
+  pageSize?: number;
 }
 
 interface CreateOrderInput {
@@ -250,9 +263,15 @@ export async function setStoredOrderStripeSessionId(
   return result.count;
 }
 
-export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
+export async function getStoredOrders(
+  userId: string,
+  options: { skip?: number; take?: number } = {},
+): Promise<StoredOrder[]> {
   if (IS_TEST) {
-    return (memoryOrders.get(userId) ?? []).map((order) => ({
+    const orders = memoryOrders.get(userId) ?? [];
+    const start = options.skip ?? 0;
+    const end = options.take === undefined ? undefined : start + options.take;
+    return orders.slice(start, end).map((order) => ({
       ...order,
       items: order.items.map((item) => ({ ...item })),
     }));
@@ -260,15 +279,38 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
 
   const orders = await prisma.order.findMany({
     where: { userId },
-    include: {
+    select: {
+      publicId: true,
+      createdAt: true,
+      total: true,
+      subtotal: true,
+      discount: true,
+      shipping: true,
+      address: true,
+      paymentMethod: true,
+      paymentDetails: true,
+      status: true,
       orderItems: {
-        include: {
+        select: {
+          quantity: true,
+          priceAtPurchase: true,
           productVariant: {
-            include: {
+            select: {
+              size: true,
               product: {
-                include: {
-                  images: { orderBy: { position: "asc" } },
-                  reviews: { where: { userId }, select: { id: true } },
+                select: {
+                  title: true,
+                  slug: true,
+                  images: {
+                    orderBy: { position: "asc" },
+                    select: { url: true },
+                    take: 1,
+                  },
+                  reviews: {
+                    where: { userId },
+                    select: { id: true },
+                    take: 1,
+                  },
                 },
               },
             },
@@ -277,6 +319,8 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
       },
     },
     orderBy: { createdAt: "desc" },
+    ...(options.skip !== undefined ? { skip: options.skip } : {}),
+    ...(options.take !== undefined ? { take: options.take } : {}),
   });
 
   return (orders as any[]).map((order) => {
@@ -307,50 +351,66 @@ export async function getStoredOrders(userId: string): Promise<StoredOrder[]> {
   });
 }
 
-export async function getOrdersByUserId(userId: string): Promise<StoredOrder[]> {
-  if (!userId) return [];
+export async function getOrdersPageByUserId(
+  userId: string,
+  options: OrdersPageOptions = {},
+): Promise<OrdersPage> {
+  const pageSize = Math.min(Math.max(options.pageSize ?? 10, 1), 50);
+  const page = Math.max(options.page ?? 1, 1);
 
-  if (!IS_TEST) {
-    const orders = await prisma.order.findMany({
-      where: { userId },
-      select: {
-        publicId: true,
-        stripeSessionId: true,
-      },
-    });
-    const ordersWithStripeSession = orders.flatMap((order) =>
-      order.stripeSessionId
-        ? [{ ...order, stripeSessionId: order.stripeSessionId }]
-        : [],
-    );
-
-    if (ordersWithStripeSession.length > 0) {
-      const stripe = getStripe();
-      await Promise.all(
-        ordersWithStripeSession.map(async (order) => {
-          const checkoutSession = await stripe.checkout.sessions.retrieve(
-            order.stripeSessionId,
-          );
-          if (
-            checkoutSession.metadata?.publicId !== order.publicId ||
-            checkoutSession.metadata?.userId !== userId
-          ) {
-            throw new Error("A sessão Stripe não corresponde ao pedido.");
-          }
-
-          const paymentStatus =
-            checkoutSession.payment_status === "paid"
-              ? "PAID"
-              : checkoutSession.status === "expired"
-                ? "CANCELED"
-                : null;
-          if (paymentStatus) {
-            await updateStoredOrderPaymentStatus(order.publicId, paymentStatus);
-          }
-        }),
-      );
-    }
+  if (!userId) {
+    return { orders: [], total: 0, activeTotal: 0, page, pageSize, totalPages: 0 };
   }
 
-  return getStoredOrders(userId);
+  if (IS_TEST) {
+    const allOrders = memoryOrders.get(userId) ?? [];
+    const total = allOrders.length;
+    const activeTotal = allOrders.filter((order) => order.status !== "Cancelada").length;
+    const totalPages = Math.ceil(total / pageSize);
+    const orders = await getStoredOrders(userId, {
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+    return { orders, total, activeTotal, page, pageSize, totalPages };
+  }
+
+  const [orders, total, activeTotal] = await Promise.all([
+    getStoredOrders(userId, {
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.order.count({ where: { userId } }),
+    prisma.order.count({ where: { userId, status: { not: "CANCELED" } } }),
+  ]);
+
+  return {
+    orders,
+    total,
+    activeTotal,
+    page,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize),
+  };
+}
+
+export async function getAccountOrderSummaryByUserId(userId: string): Promise<{
+  orders: StoredOrder[];
+  activeTotal: number;
+}> {
+  if (!userId) return { orders: [], activeTotal: 0 };
+
+  if (IS_TEST) {
+    const allOrders = memoryOrders.get(userId) ?? [];
+    return {
+      orders: await getStoredOrders(userId, { take: 3 }),
+      activeTotal: allOrders.filter((order) => order.status !== "Cancelada").length,
+    };
+  }
+
+  const [orders, activeTotal] = await Promise.all([
+    getStoredOrders(userId, { take: 3 }),
+    prisma.order.count({ where: { userId, status: { not: "CANCELED" } } }),
+  ]);
+
+  return { orders, activeTotal };
 }

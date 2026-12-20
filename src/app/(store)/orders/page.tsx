@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft, CalendarDays, ChevronDown, CreditCard, MapPin, PackageCheck, ShoppingBag } from 'lucide-react'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
-import { getOrdersByUserId, type OrderItem } from '@/data/orders'
+import { getOrdersPage, type OrderItem } from '@/data/orders'
 import { Card } from '@/shared/ui/components/card'
 import { SectionTitle } from '@/shared/ui/components/section-title'
 
@@ -31,10 +31,19 @@ function formatItemCount(items: OrderItem[]) {
   return `${count} ${count === 1 ? 'item' : 'itens'}`
 }
 
-export default async function OrdersPage() {
+interface OrdersPageProps {
+  searchParams: Promise<{ page?: string }>
+}
+
+export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const session = await getServerSession(authOptions)
-  const orders = session?.user?.id ? await getOrdersByUserId(session.user.id) : []
-  const activeOrders = orders.filter((order) => order.status !== 'Cancelada')
+  const { page: requestedPage } = await searchParams
+  const parsedPage = Number.parseInt(requestedPage ?? '1', 10)
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
+  const orderPage = session?.user?.id
+    ? await getOrdersPage(session.user.id, { page, pageSize: 10 })
+    : { orders: [], total: 0, activeTotal: 0, page: 1, pageSize: 10, totalPages: 0 }
+  const { orders, activeTotal, totalPages } = orderPage
 
   return (
     <div className="space-y-8">
@@ -52,7 +61,7 @@ export default async function OrdersPage() {
         />
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-slate-950/40 px-4 py-2 text-sm text-slate-300">
           <PackageCheck className="h-4 w-4 text-brand-300" aria-hidden="true" />
-          {activeOrders.length} pedidos
+          {activeTotal} pedidos
         </div>
       </div>
 
@@ -166,6 +175,34 @@ export default async function OrdersPage() {
               </div>
             </details>
           ))}
+
+          {totalPages > 1 && (
+            <nav className="flex items-center justify-between gap-4 pt-2" aria-label="Paginação de pedidos">
+              {page > 1 ? (
+                <Link
+                  href={`/orders?page=${page - 1}`}
+                  className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-brand-400/40 hover:bg-white/5 hover:text-white"
+                >
+                  Pedidos anteriores
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-sm text-slate-500">
+                Página {page} de {totalPages}
+              </span>
+              {page < totalPages ? (
+                <Link
+                  href={`/orders?page=${page + 1}`}
+                  className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-brand-400/40 hover:bg-white/5 hover:text-white"
+                >
+                  Pedidos seguintes
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </div>
       )}
     </div>

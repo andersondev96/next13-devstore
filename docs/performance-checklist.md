@@ -50,12 +50,12 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
     - O `SessionProvider` ficou restrito ao segmento da loja, e o cabeçalho lê a sessão no cliente.
     - Home, busca e produto usam cache revalidável; rotas protegidas e endpoints autenticados continuam dinâmicos.
 
-- [ ] Otimizar a página de conta e pedidos.
-  - [ ] Executar em paralelo as consultas independentes de pedidos e usuário.
-  - [ ] Evitar consultar o Stripe para cada pedido durante a renderização.
-  - [ ] Usar o webhook do Stripe para persistir o status do pedido.
-  - [ ] Consultar somente os pedidos necessários ou implementar paginação.
-  - [ ] Evitar a consulta duplicada dos pedidos após a sincronização com o Stripe.
+- [x] Otimizar a página de conta e pedidos.
+  - [x] Executar em paralelo as consultas independentes de pedidos e usuário.
+  - [x] Evitar consultar o Stripe para cada pedido durante a renderização.
+  - [x] Usar o webhook do Stripe para persistir o status do pedido.
+  - [x] Consultar somente os pedidos necessários ou implementar paginação.
+  - [x] Evitar a consulta duplicada dos pedidos após a sincronização com o Stripe.
 
 - [ ] Avaliar os providers globais da loja.
   - [ ] Evitar inicializar `CartProvider` e `WishlistProvider` em páginas que não precisam deles.

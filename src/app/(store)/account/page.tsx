@@ -3,7 +3,7 @@ import { CredentialsAuthForm } from '@/features/auth/credentials-auth-form'
 import { Card } from '@/shared/ui/components/card'
 import { SectionTitle } from '@/shared/ui/components/section-title'
 import { authOptions, socialProviders } from '@/lib/auth'
-import { getOrdersByUserId } from '@/data/orders'
+import { getAccountOrderSummary } from '@/data/orders'
 import { findUserById, toPublicStoredUser } from '@/lib/users'
 import { Metadata } from 'next'
 import { ArrowRight } from 'lucide-react'
@@ -111,10 +111,10 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
     )
   }
 
-  const orders = await getOrdersByUserId(session.user.id)
-  const activeOrders = orders.filter((order) => order.status !== 'Cancelada')
-  const recentOrders = orders.slice(0, 3)
-  const accountUser = await findUserById(session.user.id)
+  const [{ orders: recentOrders, activeTotal }, accountUser] = await Promise.all([
+    getAccountOrderSummary(session.user.id),
+    findUserById(session.user.id),
+  ])
 
   const publicAccountUser = accountUser
     ? { ...toPublicStoredUser(accountUser), password: '' }
@@ -156,7 +156,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
               Pedidos
             </p>
             <p className="mt-1 text-2xl font-semibold text-white">
-              {activeOrders.length}
+              {activeTotal}
             </p>
           </div>
         </div>
