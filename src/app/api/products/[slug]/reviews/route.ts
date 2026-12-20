@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getProductIdentityBySlug } from "@/lib/products";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,34 @@ const reviewInputSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().min(3).max(500),
 });
+
+const DEFAULT_REVIEWS_PAGE_SIZE = 5;
+const MAX_REVIEWS_PAGE_SIZE = 20;
+
+const getPublicReviewsPage = unstable_cache(
+  async (productId: string, page: number, limit: number) =>
+    prisma.review.findMany({
+      where: { productId },
+      select: {
+        id: true,
+        userId: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        user: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit + 1,
+    }),
+  ["public-product-reviews"],
+  { revalidate: 60, tags: ["public-product-reviews"] },
+);
+
+function parsePaginationValue(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 function mapReview(
   review: {
@@ -33,28 +62,34 @@ function mapReview(
 }
 
 export async function GET(
-  _: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  const [product, session] = await Promise.all([
-    getProductIdentityBySlug(slug),
-    auth(),
-  ]);
+  const searchParams = new URL(request.url).searchParams;
+  const page = parsePaginationValue(searchParams.get("page"), 1);
+  const limit = Math.min(
+    parsePaginationValue(searchParams.get("limit"), DEFAULT_REVIEWS_PAGE_SIZE),
+    MAX_REVIEWS_PAGE_SIZE,
+  );
+  const includeViewer = searchParams.get("viewer") === "1";
+  const product = await getProductIdentityBySlug(slug);
 
   if (!product) {
     return Response.json({ message: "Product not found." }, { status: 404 });
   }
 
+  // A lista pública é cacheável e não precisa ler a sessão. Só consultamos
+  // auth/pedidos quando o cliente autenticado pede os dados do próprio perfil.
+  const [reviewRecords, session] = await Promise.all([
+    getPublicReviewsPage(product.id, page, limit),
+    includeViewer ? auth() : Promise.resolve(null),
+  ]);
+
   const userId = session?.user?.id;
-  const [reviews, eligibleOrder, existingReviewRecord] = await Promise.all([
-    prisma.review.findMany({
-      where: { productId: product.id },
-      include: { user: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
-    userId
-      ? prisma.order.findFirst({
+  const [eligibleOrder, existingReviewRecord] = userId
+    ? await Promise.all([
+        prisma.order.findFirst({
           where: {
             userId,
             status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
@@ -67,28 +102,39 @@ export async function GET(
             },
           },
           select: { id: true },
-        })
-      : Promise.resolve(null),
-    userId
-      ? prisma.review.findFirst({
+        }),
+        prisma.review.findFirst({
           where: {
             productId: product.id,
             userId,
           },
           include: { user: { select: { name: true } } },
-        })
-      : Promise.resolve(null),
-  ]);
+        }),
+      ])
+    : [null, null];
+
+  const reviews = reviewRecords.slice(0, limit);
   const existingReview = existingReviewRecord
     ? mapReview(existingReviewRecord, product.externalId)
     : null;
   const canReview = Boolean(eligibleOrder && !existingReview);
 
-  return Response.json({
-    reviews: reviews.map((review) => mapReview(review, product.externalId)),
-    canReview,
-    existingReview,
-  });
+  return Response.json(
+    {
+      reviews: reviews.map((review) => mapReview(review, product.externalId)),
+      hasMore: reviewRecords.length > limit,
+      page,
+      canReview,
+      existingReview,
+    },
+    {
+      headers: {
+        "Cache-Control": includeViewer
+          ? "private, no-store"
+          : "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    },
+  );
 }
 
 export async function POST(
@@ -189,6 +235,10 @@ export async function POST(
 
     return createdReview;
   });
+
+  // A nova avaliação precisa aparecer também para as próximas leituras
+  // públicas, sem aguardar o TTL do cache.
+  revalidateTag("public-product-reviews", "max");
 
   return Response.json(mapReview(review, product.externalId), { status: 201 });
 }

@@ -3,12 +3,12 @@
 import { api } from '@/data/api'
 import { Star } from 'lucide-react'
 import { useSession } from 'next-auth/react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Skeleton } from '@/components/skeleton'
 import { LoadingSpinner } from '@/components/loading-spinner'
 
 interface Review {
-    id: number
+    id: string
     author: string
     rating: number
     comment: string
@@ -21,11 +21,18 @@ interface ProductReviewsProps {
 
 export function ProductReviews({ productSlug }: ProductReviewsProps) {
     const { status } = useSession()
+    const sectionRef = useRef<HTMLElement | null>(null)
+    const isFetchingRef = useRef(false)
+    const loadedViewerModeRef = useRef<'public' | 'authenticated' | null>(null)
 
     const [reviews, setReviews] = useState<Review[]>([])
     const [canReview, setCanReview] = useState(false)
     const [existingReview, setExistingReview] = useState<Review | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [hasStartedLoading, setHasStartedLoading] = useState(false)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
+    const [page, setPage] = useState(1)
+    const [hasMore, setHasMore] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     const [newRating, setNewRating] = useState(0)
@@ -33,27 +40,94 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
 
-    const fetchReviews = async () => {
+    const fetchReviews = useCallback(async (
+        pageToLoad: number,
+        append: boolean,
+        viewerMode: 'public' | 'authenticated',
+    ) => {
+        if (isFetchingRef.current) return
+
+        isFetchingRef.current = true
+        setHasStartedLoading(true)
+        if (append) setIsLoadingMore(true)
+        else setIsLoading(true)
+
         try {
-            setIsLoading(true)
             setError(null)
-            const response = await api(`/products/${productSlug}/reviews`)
+            const params = new URLSearchParams({
+                page: String(pageToLoad),
+                limit: '5',
+            })
+            if (viewerMode === 'authenticated') params.set('viewer', '1')
+
+            const response = await api(`/products/${productSlug}/reviews?${params}`)
             if (!response.ok) throw new Error()
             const data = await response.json()
-            setReviews(data.reviews)
+            setReviews((current) => {
+                const incomingReviews: Review[] = append
+                    ? [...current, ...(data.reviews as Review[])]
+                    : (data.reviews as Review[])
+                const reviewsToShow: Review[] = data.existingReview
+                    ? [data.existingReview as Review, ...incomingReviews]
+                    : incomingReviews
+                const uniqueReviews = new Map<string, Review>()
+                reviewsToShow.forEach((review) => uniqueReviews.set(review.id, review))
+                return Array.from(uniqueReviews.values())
+            })
             setCanReview(data.canReview)
             setExistingReview(data.existingReview)
-        } catch (err) {
+            setPage(data.page)
+            setHasMore(data.hasMore)
+            loadedViewerModeRef.current = viewerMode
+        } catch {
             setError('Falha ao carregar as avaliações.')
         } finally {
             setIsLoading(false)
+            setIsLoadingMore(false)
+            isFetchingRef.current = false
         }
-    }
+    }, [productSlug])
 
     useEffect(() => {
-        fetchReviews()
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [productSlug])
+        if (status === 'loading') return
+
+        const section = sectionRef.current
+        if (!section) return
+
+        const viewerMode = status === 'authenticated' ? 'authenticated' : 'public'
+        const loadWhenVisible = () => {
+            if (
+                !hasStartedLoading ||
+                loadedViewerModeRef.current !== viewerMode
+            ) {
+                void fetchReviews(1, false, viewerMode)
+            }
+        }
+
+        if (typeof IntersectionObserver === 'undefined') {
+            loadWhenVisible()
+            return
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0]?.isIntersecting) loadWhenVisible()
+            },
+            { rootMargin: '400px 0px' },
+        )
+        observer.observe(section)
+
+        return () => observer.disconnect()
+    }, [fetchReviews, hasStartedLoading, status])
+
+    function handleLoadMore() {
+        const viewerMode = status === 'authenticated' ? 'authenticated' : 'public'
+        if (loadedViewerModeRef.current !== viewerMode) {
+            void fetchReviews(1, false, viewerMode)
+            return
+        }
+        void fetchReviews(page + 1, true, viewerMode)
+    }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -83,15 +157,15 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
             setExistingReview(newReview)
             setNewComment('')
             setNewRating(0)
-        } catch (err: any) {
-            setSubmitError(err.message)
+        } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'Falha ao enviar avaliação.')
         } finally {
             setIsSubmitting(false)
         }
     }
 
     return (
-        <section id="reviews" className="scroll-mt-24 flex flex-col gap-8">
+        <section ref={sectionRef} id="reviews" className="scroll-mt-24 flex flex-col gap-8">
             <h2 className="text-2xl font-bold text-white">Avaliações de Clientes</h2>
 
             {canReview && (
@@ -141,7 +215,12 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
             )}
 
             <div className="space-y-6">
-                {isLoading && (
+                {!hasStartedLoading && (
+                    <p className="text-slate-500">
+                        As avaliações serão carregadas quando esta seção entrar na tela.
+                    </p>
+                )}
+                {isLoading && hasStartedLoading && (
                     <div
                         role="status"
                         aria-label="Carregando avaliações"
@@ -174,6 +253,17 @@ export function ProductReviews({ productSlug }: ProductReviewsProps) {
                                 </div>
                             ))
                         ) : (<p className="text-slate-400">Este produto ainda não tem avaliações. Seja o primeiro a avaliar!</p>)}
+                        {hasMore && (
+                            <button
+                                type="button"
+                                onClick={handleLoadMore}
+                                disabled={isLoadingMore}
+                                className="mx-auto flex h-11 items-center justify-center gap-2 rounded-full border border-white/10 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {isLoadingMore && <LoadingSpinner className="h-4 w-4" />}
+                                {isLoadingMore ? 'Carregando...' : 'Carregar mais avaliações'}
+                            </button>
+                        )}
                     </>
                 )}
             </div>

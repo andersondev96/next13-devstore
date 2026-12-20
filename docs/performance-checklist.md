@@ -62,10 +62,10 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Reduzir chamadas automáticas para `/api/cart` e `/api/wishlist`.
   - [x] Evitar sincronizações duplicadas ao alterar o estado do carrinho.
 
-- [ ] Melhorar o carregamento de avaliações do produto.
-  - [ ] Avaliar carregamento sob demanda quando a seção de avaliações entrar na viewport.
-  - [ ] Adicionar cache ou paginação para avaliações.
-  - [ ] Evitar consultas desnecessárias quando o usuário não está autenticado.
+- [x] Melhorar o carregamento de avaliações do produto.
+  - [x] Avaliar carregamento sob demanda quando a seção de avaliações entrar na viewport.
+  - [x] Adicionar cache ou paginação para avaliações.
+  - [x] Evitar consultas desnecessárias quando o usuário não está autenticado.
 
 ## Build e pipeline
 
