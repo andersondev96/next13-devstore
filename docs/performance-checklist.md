@@ -88,11 +88,14 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Separar lint de código de produção, testes e testes E2E.
   - [x] Corrigir gradualmente os problemas de formatação e regras do ESLint.
 
-- [ ] Medir o build após cada alteração.
-  - [ ] Registrar tempo total de build.
-  - [ ] Registrar tempo de compilação e geração de páginas.
-  - [ ] Registrar pico de memória.
-  - [ ] Comparar Turbopack e Webpack em ambiente de CI e produção.
+- [x] Medir o build após cada alteração.
+  - [x] Registrar tempo total de build.
+  - [x] Registrar tempo de compilação e geração de páginas.
+  - [x] Registrar pico de memória.
+  - [x] Comparar Turbopack e Webpack em ambiente de CI e produção.
+    - Executar `pnpm build:measure` localmente para medir os dois bundlers.
+    - Usar `pnpm build:measure:turbopack` ou `pnpm build:measure:webpack` para uma medição isolada.
+    - Os resultados são gravados em `artifacts/build-metrics/` e também são publicados como artefatos no CI.
 
 ## Bundle e assets
 

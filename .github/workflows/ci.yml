@@ -8,6 +8,63 @@ permissions:
   contents: read
 
 jobs:
+  build-performance:
+    name: Build performance (${{ matrix.bundler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bundler: [turbopack, webpack]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: lumen
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Measure production build
+        run: pnpm run build:measure:${{ matrix.bundler }}
+        env:
+          APP_URL: http://localhost:3000
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lumen
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
+          NEXTAUTH_SECRET: ci-build-secret
+
+      - name: Upload build metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-metrics-${{ matrix.bundler }}
+          path: artifacts/build-metrics/
+          if-no-files-found: warn
+
   typecheck:
     name: TypeScript
     runs-on: ubuntu-latest

@@ -15,6 +15,7 @@
 
 # production
 /build
+/artifacts/build-metrics/
 
 # misc
 .DS_Store
