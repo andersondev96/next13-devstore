@@ -77,9 +77,9 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Usar `next build --webpack` temporariamente se o problema persistir.
     - Mantido `next build` como padrão, pois o build Turbopack passa fora do sandbox; adicionado `pnpm build:webpack` como fallback explícito para ambientes restritos.
 
-- [ ] Remover `typescript.ignoreBuildErrors` de `next.config.mjs`.
-  - [ ] Corrigir eventuais erros TypeScript antes de reativar a validação.
-  - [ ] Manter `pnpm exec tsc --noEmit` como etapa obrigatória do CI.
+- [x] Remover `typescript.ignoreBuildErrors` de `next.config.mjs`.
+  - [x] Corrigir eventuais erros TypeScript antes de reativar a validação.
+  - [x] Manter `pnpm exec tsc --noEmit` como etapa obrigatória do CI.
 
 - [ ] Corrigir o script de lint.
   - [ ] Substituir `next lint`, incompatível com o Next.js 16, por execução direta do ESLint.

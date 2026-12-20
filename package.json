@@ -10,6 +10,7 @@
     "db:seed": "node scripts/seed-catalog.mjs",
     "build": "next build",
     "build:webpack": "next build --webpack",
+    "typecheck": "tsc --noEmit",
     "prebuild": "prisma generate",
     "start": "next start",
     "lint": "next lint"

@@ -15,9 +15,6 @@ const nextConfig = {
     turbopackFileSystemCacheForDev: false,
     optimizePackageImports: ['lucide-react', 'sonner'],
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     remotePatterns: [
       {
