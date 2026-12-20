@@ -1,11 +1,13 @@
 'use client'
 
-import { useCart } from '@/context/cart-context'
+import { useOptionalCart } from '@/context/cart-context'
 import Link from 'next/link'
 import { ShoppingBag } from 'lucide-react'
 
 export function CartWidget() {
-  const { totalItems } = useCart()
+  const cart = useOptionalCart()
+  if (!cart) return null
+
   return (
     <Link
       href="/cart"
@@ -17,7 +19,7 @@ export function CartWidget() {
         data-testid="cart-count"
         className="font-mono text-xs text-slate-400"
       >
-        ({totalItems})
+        ({cart.totalItems})
       </span>
     </Link>
   )

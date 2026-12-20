@@ -57,10 +57,10 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
   - [x] Consultar somente os pedidos necessários ou implementar paginação.
   - [x] Evitar a consulta duplicada dos pedidos após a sincronização com o Stripe.
 
-- [ ] Avaliar os providers globais da loja.
-  - [ ] Evitar inicializar `CartProvider` e `WishlistProvider` em páginas que não precisam deles.
-  - [ ] Reduzir chamadas automáticas para `/api/cart` e `/api/wishlist`.
-  - [ ] Evitar sincronizações duplicadas ao alterar o estado do carrinho.
+- [x] Avaliar os providers globais da loja.
+  - [x] Evitar inicializar `CartProvider` e `WishlistProvider` em páginas que não precisam deles.
+  - [x] Reduzir chamadas automáticas para `/api/cart` e `/api/wishlist`.
+  - [x] Evitar sincronizações duplicadas ao alterar o estado do carrinho.
 
 - [ ] Melhorar o carregamento de avaliações do produto.
   - [ ] Avaliar carregamento sob demanda quando a seção de avaliações entrar na viewport.

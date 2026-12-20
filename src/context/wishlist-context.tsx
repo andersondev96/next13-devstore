@@ -13,9 +13,15 @@ interface WishlistContextValue {
 }
 
 const WishlistContext = createContext<WishlistContextValue | null>(null)
+const WISHLIST_CACHE_TTL = 5 * 60 * 1000
+const wishlistCache = new Map<
+  string,
+  { productIds: Set<number>; cachedAt: number }
+>()
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
-  const { status } = useSession()
+  const { data: session, status } = useSession()
+  const userId = session?.user?.id
   const [productIds, setProductIds] = useState<Set<number>>(new Set())
   const [isLoading, setIsLoading] = useState(false)
   const [isInitialized, setIsInitialized] = useState(false)
@@ -23,8 +29,15 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status === 'loading') return
 
-    if (status !== 'authenticated') {
+    if (status !== 'authenticated' || !userId) {
       setProductIds(new Set())
+      setIsInitialized(true)
+      return
+    }
+
+    const cached = wishlistCache.get(userId)
+    if (cached && Date.now() - cached.cachedAt < WISHLIST_CACHE_TTL) {
+      setProductIds(new Set(cached.productIds))
       setIsInitialized(true)
       return
     }
@@ -36,7 +49,12 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message)
         if (!cancelled) {
-          setProductIds(new Set(data.productIds))
+          const nextProductIds = new Set<number>(data.productIds)
+          wishlistCache.set(userId, {
+            productIds: nextProductIds,
+            cachedAt: Date.now(),
+          })
+          setProductIds(nextProductIds)
           setIsInitialized(true)
         }
       })
@@ -50,7 +68,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [status])
+  }, [status, userId])
 
   const toggleProduct = useCallback(async (productId: number) => {
     const previousIds = productIds
@@ -72,22 +90,32 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       const data = await response.json()
       if (!response.ok) throw new Error(data.message)
 
-      if (data.wishlist !== !wasWishlisted) {
-        setProductIds((current) => {
-          const next = new Set(current)
-          if (data.wishlist) next.add(productId)
-          else next.delete(productId)
-          return next
+      // A resposta do servidor é a fonte final caso o estado otimista tenha
+      // sido divergente.
+      const nextProductIds = new Set(previousIds)
+      if (data.wishlist) nextProductIds.add(productId)
+      else nextProductIds.delete(productId)
+      setProductIds(nextProductIds)
+      if (userId) {
+        wishlistCache.set(userId, {
+          productIds: nextProductIds,
+          cachedAt: Date.now(),
         })
       }
       toast.success(data.wishlist ? 'Produto salvo na wishlist.' : 'Produto removido da wishlist.')
     } catch (error) {
       setProductIds(previousIds)
+      if (userId) {
+        wishlistCache.set(userId, {
+          productIds: previousIds,
+          cachedAt: Date.now(),
+        })
+      }
       toast.error(error instanceof Error ? error.message : 'Não foi possível atualizar a wishlist.')
     } finally {
       setIsLoading(false)
     }
-  }, [productIds])
+  }, [productIds, userId])
 
   const value = useMemo(() => ({
     productIds,

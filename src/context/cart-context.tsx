@@ -72,7 +72,17 @@ export interface CartContextType {
   clearCart: () => void
 }
 
-const CartContext = createContext({} as CartContextType)
+const CartContext = createContext<CartContextType | null>(null)
+
+interface PendingCartSync {
+  signature: string
+  items: CartItem[]
+  coupon: AppliedCoupon | null
+}
+
+function getCartSignature(items: CartItem[], coupon: AppliedCoupon | null) {
+  return JSON.stringify({ items, coupon })
+}
 
 // Duas linhas do carrinho são "a mesma linha" quando têm o mesmo produto
 // E a mesma variação (tamanho). `undefined` e `undefined` também contam
@@ -177,35 +187,101 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const previousUserId = useRef<string | null>(null)
+  const hydratedUserId = useRef<string | null | undefined>(undefined)
 
-  const persistServerCart = useCallback(
-    async (nextItems: CartItem[], nextCoupon: AppliedCoupon | null) => {
-      try {
-        await fetch('/api/cart', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: nextItems, coupon: nextCoupon }),
-        })
-      } catch (error) {
-        console.error('Não foi possível sincronizar o carrinho.', error)
+  const serverSyncRef = useRef({
+    lastSyncedSignature: null as string | null,
+    pending: null as PendingCartSync | null,
+    timeoutId: null as ReturnType<typeof setTimeout> | null,
+    inFlight: false,
+    inFlightSignature: null as string | null,
+  })
+
+  const flushServerCartSync = useCallback(async () => {
+    const syncState = serverSyncRef.current
+    syncState.timeoutId = null
+
+    if (syncState.inFlight) return
+
+    const pending = syncState.pending
+    if (!pending || pending.signature === syncState.lastSyncedSignature) {
+      syncState.pending = null
+      return
+    }
+
+    syncState.pending = null
+    syncState.inFlight = true
+    syncState.inFlightSignature = pending.signature
+
+    try {
+      const response = await fetch('/api/cart', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: pending.items, coupon: pending.coupon }),
+      })
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      syncState.lastSyncedSignature = pending.signature
+    } catch (error) {
+      console.error('Não foi possível sincronizar o carrinho.', error)
+    } finally {
+      syncState.inFlight = false
+      syncState.inFlightSignature = null
+
+      if (syncState.pending) {
+        syncState.timeoutId = setTimeout(() => {
+          void flushServerCartSync()
+        }, 0)
       }
+    }
+  }, [])
+
+  const scheduleServerCartSync = useCallback(
+    (nextItems: CartItem[], nextCoupon: AppliedCoupon | null) => {
+      const syncState = serverSyncRef.current
+      const signature = getCartSignature(nextItems, nextCoupon)
+
+      if (
+        signature === syncState.lastSyncedSignature ||
+        signature === syncState.inFlightSignature ||
+        signature === syncState.pending?.signature
+      ) {
+        return
+      }
+
+      syncState.pending = { signature, items: nextItems, coupon: nextCoupon }
+
+      if (syncState.timeoutId) clearTimeout(syncState.timeoutId)
+      syncState.timeoutId = setTimeout(() => {
+        void flushServerCartSync()
+      }, 200)
     },
-    [],
+    [flushServerCartSync],
   )
+
+  useEffect(() => {
+    return () => {
+      const syncState = serverSyncRef.current
+      if (syncState.timeoutId) clearTimeout(syncState.timeoutId)
+      void flushServerCartSync()
+    }
+  }, [flushServerCartSync])
 
   // Reage a mudanças no estado de autenticação:
   // - visitante -> lê do localStorage ("cart:guest")
   // - acabou de logar -> busca o carrinho salvo no servidor, mescla com um
   //   eventual carrinho de convidado e limpa o localStorage (para não
   //   deixar dados "soltos" no navegador)
-  // - deslogou -> some com o carrinho do usuário e volta ao carrinho de
-  //   convidado, que já não deve conter itens de outra conta
+  // - deslogou -> descarta o carrinho da conta anterior e volta ao carrinho
+  //   de convidado
   useEffect(() => {
     if (status === 'loading') return
 
+    let cancelled = false
     const userId = session?.user?.id ?? null
 
     async function syncCart() {
+      hydratedUserId.current = undefined
       setIsLoading(true)
 
       if (userId) {
@@ -219,6 +295,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const serverItems: CartItem[] = serverCart.items ?? []
           const serverCoupon: AppliedCoupon | null = serverCart.coupon ?? null
 
+          if (cancelled) return
+
+          // Hidratar o estado não é uma alteração. Assim o efeito de
+          // persistência não repete a mesma versão com um PUT redundante.
+          serverSyncRef.current.lastSyncedSignature = getCartSignature(
+            serverItems,
+            serverCoupon,
+          )
+
           if (isNewLogin) {
             const guest = readGuestCart()
             const mergedItems = mergeCarts(serverItems, guest.items)
@@ -229,41 +314,58 @@ export function CartProvider({ children }: { children: ReactNode }) {
             setItems(mergedItems)
             setCoupon(mergedCoupon)
             clearGuestCart()
-
-            if (guest.items.length > 0 || guest.coupon) {
-              await persistServerCart(mergedItems, mergedCoupon)
-            }
           } else {
             setItems(serverItems)
             setCoupon(serverCoupon)
           }
         } catch (error) {
-          console.error('Não foi possível carregar o carrinho salvo.', error)
+          if (!cancelled) {
+            console.error('Não foi possível carregar o carrinho salvo.', error)
+          }
         }
       } else {
         const guest = readGuestCart()
-        setItems((currentItems) => mergeCarts(currentItems, guest.items))
-        setCoupon((currentCoupon) => currentCoupon ?? guest.coupon)
+        serverSyncRef.current.lastSyncedSignature = null
+
+        if (!cancelled) {
+          // O estado anterior pode pertencer à conta que acabou de sair.
+          setItems(guest.items)
+          setCoupon(guest.coupon)
+        }
       }
 
-      previousUserId.current = userId
-      setIsLoading(false)
+      if (!cancelled) {
+        previousUserId.current = userId
+        hydratedUserId.current = userId
+        setIsLoading(false)
+      }
     }
 
-    syncCart()
-  }, [session?.user?.id, status, persistServerCart])
+    void syncCart()
 
-  // Persiste toda alteração: localStorage para visitante, API/"banco"
-  // para usuário logado.
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.id, status])
+
+  // Persiste somente alterações reais. Para usuários logados, mudanças
+  // rápidas são agrupadas e uma mesma versão nunca é enviada duas vezes.
   useEffect(() => {
-    if (isLoading) return
+    const userId = session?.user?.id ?? null
+    if (
+      status === 'loading' ||
+      isLoading ||
+      hydratedUserId.current !== userId
+    ) {
+      return
+    }
 
-    if (session?.user?.id) {
-      persistServerCart(items, coupon)
+    if (userId) {
+      scheduleServerCartSync(items, coupon)
     } else {
       writeGuestCart({ items, coupon })
     }
-  }, [items, coupon, isLoading, session?.user?.id, persistServerCart])
+  }, [items, coupon, isLoading, session?.user?.id, scheduleServerCartSync, status])
 
   // Sem `size`: soma a quantidade de TODAS as variações do produto (usado
   // para checar o estoque total, já que o estoque é do produto, não do
@@ -444,4 +546,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export const useCart = () => useContext(CartContext)
+export function useCart() {
+  const context = useContext(CartContext)
+  if (!context) throw new Error('useCart deve ser usado dentro de CartProvider')
+  return context
+}
+
+export function useOptionalCart() {
+  return useContext(CartContext)
+}
