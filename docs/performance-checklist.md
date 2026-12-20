@@ -69,10 +69,13 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
 
 ## Build e pipeline
 
-- [ ] Investigar o panic do Turbopack ao processar `src/app/globals.css`.
-  - [ ] Reproduzir o build fora do ambiente restrito.
-  - [ ] Verificar compatibilidade da versão do Next.js com o Turbopack utilizado.
-  - [ ] Usar `next build --webpack` temporariamente se o problema persistir.
+- [x] Investigar o panic do Turbopack ao processar `src/app/globals.css`.
+  - [x] Reproduzir o build fora do ambiente restrito.
+    - O `next build` falha dentro do sandbox ao criar um processo auxiliar e fazer bind de porta (`Operation not permitted`), mas passa fora da restrição.
+  - [x] Verificar compatibilidade da versão do Next.js com o Turbopack utilizado.
+    - O projeto usa Next.js 16.2.10, versão em que o Turbopack é o bundler padrão e estável para `next build`; o CSS usa a configuração padrão do Tailwind/PostCSS.
+  - [x] Usar `next build --webpack` temporariamente se o problema persistir.
+    - Mantido `next build` como padrão, pois o build Turbopack passa fora do sandbox; adicionado `pnpm build:webpack` como fallback explícito para ambientes restritos.
 
 - [ ] Remover `typescript.ignoreBuildErrors` de `next.config.mjs`.
   - [ ] Corrigir eventuais erros TypeScript antes de reativar a validação.

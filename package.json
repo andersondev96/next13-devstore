@@ -9,6 +9,7 @@
     "test:coverage": "vitest run --coverage",
     "db:seed": "node scripts/seed-catalog.mjs",
     "build": "next build",
+    "build:webpack": "next build --webpack",
     "prebuild": "prisma generate",
     "start": "next start",
     "lint": "next lint"
