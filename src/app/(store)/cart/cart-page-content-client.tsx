@@ -224,6 +224,7 @@ export function CartPageContent() {
                         height={80}
                         quality={100}
                         alt={item.title}
+                        className="h-auto max-h-full max-w-full w-auto object-contain"
                       />
                     </div>
 

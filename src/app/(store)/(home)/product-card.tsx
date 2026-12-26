@@ -40,15 +40,17 @@ export const ProductCard = memo(function ProductCard({
             INDISPONÍVEL
           </div>
         )}
-        <Image
-          src={product.image}
-          className="aspect-square w-full transform-gpu object-cover transition-transform duration-300 group-hover:scale-105"
-          width={480}
-          height={480}
-          quality={75}
-          loading={isAboveFold ? 'eager' : 'lazy'}
-          alt={product.title}
-        />
+        <div className="relative aspect-square w-full overflow-hidden">
+          <Image
+            src={product.image}
+            className="transform-gpu object-cover transition-transform duration-300 group-hover:scale-105"
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            quality={75}
+            loading={isAboveFold ? 'eager' : 'lazy'}
+            alt={product.title}
+          />
+        </div>
 
         <div className="absolute bottom-0 w-full space-y-2 bg-gradient-to-t from-black/70 to-transparent p-4 pt-8 sm:p-5 sm:pt-10">
           {product.rating && (

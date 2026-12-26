@@ -13,13 +13,7 @@ export function Header() {
       <div className="flex flex-nowrap items-center gap-3 sm:gap-4 lg:gap-6">
         <Link href="/" className="flex shrink-0 items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[18px] bg-slate-950/90 shadow-[0_18px_45px_rgba(56,189,248,0.18)]">
-            <Image
-              src="/lumen-mark.svg"
-              alt="Lumen"
-              width={44}
-              height={44}
-              priority
-            />
+            <Image src="/lumen-mark.svg" alt="Lumen" width={44} height={44} />
           </div>
           <div className="hidden sm:block">
             <p className="text-lg font-semibold tracking-tight text-white">
