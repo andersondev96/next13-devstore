@@ -1,9 +1,9 @@
 'use client'
 
-import * as Sentry from '@sentry/nextjs'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { LoadingSpinner } from '@/components/loading-spinner'
+import { captureClientException } from '@/lib/sentry-client'
 
 export default function ErrorPage({
   error,
@@ -21,7 +21,7 @@ export default function ErrorPage({
   }
 
   useEffect(() => {
-    Sentry.captureException(error)
+    void captureClientException(error)
   }, [error])
 
   return (

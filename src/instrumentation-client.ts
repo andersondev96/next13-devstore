@@ -1,8 +1,6 @@
-import * as Sentry from '@sentry/nextjs'
+import { initializeClientSentry } from '@/lib/sentry-client'
 
-const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
-
-Sentry.init({
-  dsn,
-  enabled: Boolean(dsn),
-})
+// Keep Sentry out of the initial route chunks. The SDK is loaded only when a
+// browser DSN is configured, while initialization remains global so automatic
+// browser errors are observed on every client-rendered route.
+initializeClientSentry()

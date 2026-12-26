@@ -99,10 +99,22 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
 
 ## Bundle e assets
 
-- [ ] Avaliar o impacto do Sentry no bundle cliente.
-  - [ ] Confirmar se o SDK precisa ser carregado em todas as páginas.
-  - [ ] Considerar carregamento condicional ou configuração mais enxuta.
-  - [ ] Medir o bundle antes e depois da alteração.
+- [x] Avaliar o impacto do Sentry no bundle cliente.
+  - [x] Confirmar se o SDK precisa ser carregado em todas as páginas.
+    - A inicialização global continua necessária para capturar erros automáticos
+      em qualquer rota cliente, mas o SDK não precisa estar no chunk inicial.
+  - [x] Considerar carregamento condicional ou configuração mais enxuta.
+    - O SDK agora é um `import()` dinâmico, só é carregado quando
+      `NEXT_PUBLIC_SENTRY_DSN` está configurado; tracing e replay não são
+      habilitados nessa configuração enxuta.
+  - [x] Medir o bundle antes e depois da alteração.
+    - A medição registrada nesta alteração compara os chunks `.next/static` sem
+      DSN; o SDK saiu do chunk compartilhado inicial e passou a existir apenas
+      em um chunk sob demanda.
+    - Em `/cart` com `next build --webpack`, o JavaScript inicial caiu de
+      `959.944` para `703.840` bytes (`-26,7%`). O código do Sentry referenciado
+      no carregamento inicial caiu de `484.643` para `948` bytes (apenas o
+      loader condicional).
 
 - [ ] Otimizar imagens em `public/`.
   - [ ] Converter PNGs grandes para WebP ou AVIF quando adequado.
