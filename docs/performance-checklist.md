@@ -125,6 +125,8 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
       carrinhos persistidos; registros antigos do catálogo são servidos pelo
       WebP correspondente. O payload do catálogo passou de `19.990.573` bytes
       em PNG para `1.630.606` bytes em WebP (`-91,8%`).
+  - [x] Carregar eager as imagens da primeira linha da grade da Home para
+    evitar lazy loading da imagem LCP.
   - [x] Verificar o custo da primeira otimização pelo `next/image`.
     - Em produção local, a primeira otimização de 828 px levou `1,71 s`
       (`X-Nextjs-Cache: MISS`); a requisição seguinte levou `9,7 ms`

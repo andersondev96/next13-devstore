@@ -12,9 +12,13 @@ vi.mock('@/context/cart-context', () => ({
 }))
 
 vi.mock('@/app/(store)/(home)/product-card', () => ({
-  ProductCard: ({ product }: { product: Product }) => (
-    <article>{product.title}</article>
-  ),
+  ProductCard: ({
+    product,
+    isAboveFold,
+  }: {
+    product: Product
+    isAboveFold: boolean
+  }) => <article data-eager={isAboveFold}>{product.title}</article>,
 }))
 
 function product(id: number, title: string): Product {
@@ -64,6 +68,29 @@ afterEach(() => {
 })
 
 describe('ProductList', () => {
+  it('carrega eager as imagens dos três primeiros produtos da grade', () => {
+    render(
+      <ProductList
+        initialProducts={[
+          product(1, 'Produto 1'),
+          product(2, 'Produto 2'),
+          product(3, 'Caderno Dev Notes'),
+          product(4, 'Produto 4'),
+        ]}
+        initialPage={1}
+        totalPages={1}
+      />,
+    )
+
+    expect(
+      screen.getByText('Caderno Dev Notes').closest('article'),
+    ).toHaveAttribute('data-eager', 'true')
+    expect(screen.getByText('Produto 4').closest('article')).toHaveAttribute(
+      'data-eager',
+      'false',
+    )
+  })
+
   it('não busca a próxima página enquanto o usuário não pede mais produtos', () => {
     render(
       <ProductList

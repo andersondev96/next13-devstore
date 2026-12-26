@@ -175,7 +175,7 @@ export function ProductList({
           <ProductCard
             key={product.id}
             product={product}
-            isAboveFold={index === 0}
+            isAboveFold={index < 3}
           />
         ))}
       </div>
