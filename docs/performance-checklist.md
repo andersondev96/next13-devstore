@@ -130,10 +130,40 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
       (`X-Nextjs-Cache: MISS`); a requisição seguinte levou `9,7 ms`
       (`HIT`). Ambas responderam com HTTP 200 e WebP de `93.524` bytes.
 
-- [ ] Executar análise de bundle.
-  - [ ] Identificar dependências compartilhadas de maior tamanho.
-  - [ ] Verificar duplicação de dependências entre chunks.
-  - [ ] Confirmar o impacto de Sentry, Sonner, Lucide e NextAuth.
+- [x] Executar análise de bundle.
+  - [x] Identificar dependências compartilhadas de maior tamanho.
+    - A análise foi feita com `pnpm build:webpack` em Next.js 16.2.10.
+    - Os maiores chunks emitidos foram `7208.6edc55...` (`454.873` bytes),
+      `8874.486679...` (`370.717` bytes), `4362-62dc...` (`222.371` bytes),
+      `bf152f68-4b798...` (`199.870` bytes), `framework-5c1c...`
+      (`189.694` bytes) e `main-a575...` (`137.705` bytes).
+    - Os chunks compartilhados das páginas também incluem o chunk comum
+      `4800-01cf27...` (`8.733` bytes), além do código compartilhado da loja
+      agrupado pelo layout em `app/(store)/layout-142c...`.
+  - [x] Verificar duplicação de dependências entre chunks.
+    - Não foram encontrados marcadores do Sonner em múltiplos chunks;
+      o pacote ficou concentrado em `2274-384a...` (`33.944` bytes).
+    - Não foram encontrados marcadores do NextAuth em múltiplos chunks;
+      o código ficou concentrado em `3713-9f2f...` (`32.999` bytes).
+    - Sentry foi emitido como seis chunks sob demanda no manifesto
+      `react-loadable`; os dois maiores trechos são `454.873` e
+      `370.717` bytes, mas esses chunks não aparecem no carregamento inicial
+      sem DSN.
+    - As referências a Lucide ficaram distribuídas pelo chunk compartilhado
+      do layout e não produziram um chunk exclusivo ou duplicação evidente.
+  - [x] Confirmar o impacto de Sentry, Sonner, Lucide e NextAuth.
+    - Sentry: continua carregado sob demanda pelo `lib/sentry-client.ts`;
+      não há SDK no bundle inicial quando `NEXT_PUBLIC_SENTRY_DSN` não está
+      configurado. Os principais chunks sob demanda têm `454.873` e
+      `370.717` bytes.
+    - Sonner: pacote otimizado por `optimizePackageImports` e concentrado em
+      um chunk de `33.944` bytes, usado pelo layout e pelas ações de feedback.
+    - Lucide: pacote otimizado por `optimizePackageImports`; o tamanho real
+      da instalação é `35 MB`, mas os módulos usados são distribuídos pelo
+      chunk compartilhado do layout e pelos chunks específicos das páginas.
+    - NextAuth: o código cliente ficou concentrado em `3713-9f2f...`
+      (`32.999` bytes); o servidor continua separado do bundle cliente
+      inicial e a sessão é fornecida pelo layout da loja.
 
 ## Validação final
 
