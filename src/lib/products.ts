@@ -1,6 +1,7 @@
 import legacyData from '@/app/api/products/data.json'
 import { prisma } from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
+import { getCatalogProductImageUrl } from '@/lib/product-image'
 import type { Prisma } from '../../generated/prisma/client'
 import type { Product } from '@/data/types/product'
 
@@ -107,7 +108,7 @@ function productRecordToApi(product: ProductRecord): Product {
     title: product.title,
     slug: product.slug,
     price: Number(product.price),
-    image: product.images[0]?.url ?? '/icon.png',
+    image: getCatalogProductImageUrl(product.images[0]?.url ?? '/icon.png'),
     description: product.description,
     featured: product.featured,
     discontinued: product.discontinued,
@@ -134,7 +135,7 @@ function productListRecordToApi(product: ProductListRecord): Product {
     title: product.title,
     slug: product.slug,
     price: Number(product.price),
-    image: product.images[0]?.url ?? '/icon.png',
+    image: getCatalogProductImageUrl(product.images[0]?.url ?? '/icon.png'),
     description: product.description,
     featured: product.featured,
     discontinued: product.discontinued,
@@ -157,7 +158,7 @@ function productRecordToCheckout(product: ProductRecord): CheckoutProduct {
     title: product.title,
     description: product.description,
     price: Number(product.price),
-    image: product.images[0]?.url ?? '/icon.png',
+    image: getCatalogProductImageUrl(product.images[0]?.url ?? '/icon.png'),
     stock: product.variants.reduce(
       (total, variant) => total + variant.stock,
       0,

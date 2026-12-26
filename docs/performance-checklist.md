@@ -116,10 +116,19 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
       no carregamento inicial caiu de `484.643` para `948` bytes (apenas o
       loader condicional).
 
-- [ ] Otimizar imagens em `public/`.
-  - [ ] Converter PNGs grandes para WebP ou AVIF quando adequado.
-  - [ ] Gerar versões com dimensões compatíveis com os usos reais.
-  - [ ] Verificar o custo da primeira otimização pelo `next/image`.
+- [x] Otimizar imagens em `public/`.
+  - [x] Converter PNGs grandes para WebP ou AVIF quando adequado.
+  - [x] Gerar versões com dimensões compatíveis com os usos reais.
+    - As 12 imagens de produto agora têm versões WebP com largura máxima de
+      1024 px e qualidade 82, compatíveis com os cards de 480 px e a imagem
+      principal do produto. Os PNGs originais permanecem para não quebrar
+      carrinhos persistidos; registros antigos do catálogo são servidos pelo
+      WebP correspondente. O payload do catálogo passou de `19.990.573` bytes
+      em PNG para `1.630.606` bytes em WebP (`-91,8%`).
+  - [x] Verificar o custo da primeira otimização pelo `next/image`.
+    - Em produção local, a primeira otimização de 828 px levou `1,71 s`
+      (`X-Nextjs-Cache: MISS`); a requisição seguinte levou `9,7 ms`
+      (`HIT`). Ambas responderam com HTTP 200 e WebP de `93.524` bytes.
 
 - [ ] Executar análise de bundle.
   - [ ] Identificar dependências compartilhadas de maior tamanho.

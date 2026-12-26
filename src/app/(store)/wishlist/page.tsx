@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
+import { getCatalogProductImageUrl } from '@/lib/product-image'
 import { prisma } from '@/lib/prisma'
 import { WishlistContent } from './wishlist-content.client'
 import type { Product } from '@/data/types/product'
@@ -38,7 +39,7 @@ export default async function WishlistPage() {
       title: product.title,
       slug: product.slug,
       price: Number(product.price),
-      image: product.images[0]?.url ?? '/icon.png',
+      image: getCatalogProductImageUrl(product.images[0]?.url ?? '/icon.png'),
       description: product.description,
       featured: product.featured,
       discontinued: product.discontinued,

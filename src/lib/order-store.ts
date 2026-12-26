@@ -1,5 +1,6 @@
 import 'server-only'
 import data from '@/app/api/products/data.json'
+import { getCatalogProductImageUrl } from '@/lib/product-image'
 import { prisma } from '@/lib/prisma'
 import { toStoredOrderStatus, type StoredOrderStatus } from '@/lib/order-status'
 
@@ -157,7 +158,9 @@ export async function createStoredOrder(
       })
       storedItems.push({
         name: product.title,
-        image: product.images[0]?.url ?? '/lumen-mark.svg',
+        image: getCatalogProductImageUrl(
+          product.images[0]?.url ?? '/lumen-mark.svg',
+        ),
         slug: product.slug,
         quantity: item.quantity,
         price: Number(product.price),
@@ -342,7 +345,9 @@ export async function getStoredOrders(
         const product = item.productVariant.product
         return {
           name: product.title,
-          image: product.images[0]?.url ?? '/lumen-mark.svg',
+          image: getCatalogProductImageUrl(
+            product.images[0]?.url ?? '/lumen-mark.svg',
+          ),
           slug: product.slug,
           quantity: item.quantity,
           price: Number(item.priceAtPurchase),
