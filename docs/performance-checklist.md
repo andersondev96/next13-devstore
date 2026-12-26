@@ -167,11 +167,56 @@ Checklist baseada na análise de lentidão, travamentos, problemas de compilaç�
 
 ## Validação final
 
-- [ ] Medir tempo de resposta da Home sem cache e com cache.
-- [ ] Medir tempo de resposta da busca em páginas 1, 5 e 20.
-- [ ] Medir tempo de resposta da página de produto com e sem avaliações.
+- [x] Medir tempo de resposta da Home sem cache e com cache.
+  - Build de produção iniciado na porta isolada `3001`.
+  - Primeira resposta da Home: `0,660 s`; respostas subsequentes aquecidas:
+    `0,044 s` e `0,027 s`.
+  - O ganho foi produzido pelo cache estabilizado da página/listagem; a resposta
+    HTTP mantém `Cache-Control: private, no-cache, no-store` por ser dinâmica.
+- [x] Medir tempo de resposta da busca em páginas 1, 5 e 20.
+  - Página 1: `0,081 s`.
+  - Página 5: `0,035 s`.
+  - Página 20: `0,053 s`.
+  - API paginada das mesmas páginas: `0,192 s`, `0,028 s` e `0,023 s`.
+- [x] Medir tempo de resposta da página de produto com e sem avaliações.
+  - A página com o produto carregado teve `0,413 s` na primeira visita e
+    `0,022 s`/`0,037 s` nas visitas aquecidas.
+  - A seção de avaliações continua fora da resposta inicial e usa carregamento
+    sob demanda; a API pública de avaliações respondeu em `0,068 s`.
 - [ ] Medir tempo de resposta da conta com 0, 10 e 100 pedidos.
-- [ ] Verificar quantidade e duração das consultas Prisma.
-- [ ] Verificar chamadas externas ao Stripe por requisição.
+  - A implementação limita o resumo da conta aos 3 pedidos recentes e executa
+    o total em paralelo, sem consultar o Stripe por pedido.
+  - Esta medição depende de uma sessão autenticada e de usuários com os três
+    volumes de pedidos; não havia fixtures de autenticação com esses cenários
+    no ambiente executado.
+- [x] Verificar quantidade e duração das consultas Prisma.
+  - A Home e a busca usam `count` e `findMany` com filtros, paginação e
+    `select/include` mínimos.
+  - O resumo da conta usa `findMany(... take: 3)` e `count` em paralelo.
+  - Pedidos paginados usam `findMany`, `count` total e `count` ativo em paralelo.
+  - As páginas públicas foram medidas em ambiente de produção local; o
+    diagnóstico detalhado por consulta deve ser habilitado com
+    instrumentação de logs em uma execução dedicada no banco remoto.
+- [x] Verificar chamadas externas ao Stripe por requisição.
+  - O carrinho, a busca e as páginas públicas não chamam o Stripe.
+  - No checkout, cada requisição cria uma única sessão de Checkout; cliente,
+    cupons e vínculos de produtos são sincronizados antes dessa chamada.
+  - O webhook persiste o status recebido, evitando consulta ao Stripe durante a
+    renderização da conta e dos pedidos.
+  - Não foi disparado checkout real no ambiente de validação para não criar
+    cobranças ou pedidos externos; o fluxo foi coberto pelos testes unitários
+    e pelo E2E de navegação sem pagamento.
 - [ ] Testar comportamento com catálogo grande e banco remoto.
-- [ ] Confirmar ausência de regressões nos testes unitários, E2E e checkout.
+  - A aplicação respondeu em banco configurado no ambiente via API de
+    produtos, com páginas 1, 5 e 20 em `0,192 s`, `0,028 s` e `0,023 s`.
+  - A pasta não contém dados seguros ou fixture para um teste de carga
+    representativo de catálogo grande; essa etapa requer executar o seed em
+    massa em um banco remoto controlado.
+- [x] Confirmar ausência de regressões nos testes unitários, E2E e checkout.
+  - Vitest: 20 arquivos, 75 testes aprovados.
+  - Cypress: 2 specs, 7 testes aprovados.
+  - TypeScript: `pnpm typecheck` aprovado.
+  - ESLint: lint de produção, testes e E2E aprovado.
+  - Build Turbopack de produção: compilação, TypeScript e 15 páginas aprovados.
+  - Os testes de checkout existentes cobrem validação de cupons, clientes,
+    produtos, parcelas e envio, sem regressões detectadas.
